@@ -27,6 +27,7 @@ h1{margin:.25em 0 .15em;font:400 clamp(42px,6.5vw,76px)/1.12 var(--serif);letter
 .viewport{position:relative;min-width:0;outline-offset:-5px!important;touch-action:pan-y;cursor:grab}
 .viewport.dragging{cursor:grabbing}
 .viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#video{position:fixed;left:-4px;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none}
 .controls{display:grid;justify-items:center;gap:10px;text-align:center;z-index:1}
 .buttons,.gallery-nav,.gallery-edit{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
 .controls button,.gallery button{min-height:44px;border:1px solid var(--line);border-radius:50px;background:#0e1f18bd;color:var(--ink);padding:.55em 1.1em;font-size:14px;transition:background .2s,border-color .2s}
@@ -56,6 +57,7 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 .gallery-edit{gap:5px 15px}
 .gallery-edit button{background:transparent;border-color:transparent;padding:0;min-height:40px;color:var(--muted);border-radius:4px}
 .gallery-edit button:hover:not(:disabled){background:transparent;border-color:transparent;color:#ffe1a8}
+.gallery-edit .save-card{color:#f1d09a}
 .edit-form{margin:10px auto 0;text-align:left}
 .edit-form label{display:block;margin-bottom:6px;color:var(--gold);font-size:14px}
 .edit-form textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:74px;padding:10px;border:1px solid var(--line);border-radius:7px;background:#06120d;color:var(--ink)}
@@ -86,7 +88,7 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 </main>
 <input type="file" id="append-input" accept="image/*" multiple hidden>
 <input type="file" id="replace-input" accept="image/*" hidden>
-<video id="video" hidden muted playsinline></video>
+<video id="video" aria-hidden="true" muted playsinline></video>
 <dialog class="gallery" id="gallery" aria-labelledby="gallery-title">
   <div class="gallery-head">
     <span class="gallery-count" id="count"></span>
@@ -113,6 +115,7 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
     <button type="button" id="replace">替换这张</button>
     <button type="button" id="remove">删除这张</button>
     <button type="button" id="edit-wish">编辑祝福</button>
+    <button type="button" class="save-card" id="save-card">保存贺卡</button>
   </div>
   <form class="edit-form" id="wish-form" hidden>
     <label for="wish-input">写给看照片的人</label>
@@ -260,7 +263,7 @@ function renderGallery(direction = 0) {
   setFlipped(false);
   byId('flip-area').hidden = !photo;
   byId('count').textContent = photo ? (selected + 1) + ' / ' + photos.length : '0 / 9';
-  for (const id of ['flip','replace','remove','edit-wish']) byId(id).disabled = !photo;
+  for (const id of ['flip','replace','remove','edit-wish','save-card']) byId(id).disabled = !photo;
   byId('prev').disabled = byId('next').disabled = photos.length < 2;
   if (photo) {
     image.src = photo.source;
@@ -414,17 +417,145 @@ byId('edit-wish').onclick = () => {
   field.focus();
 };
 byId('cancel-wish').onclick = () => { wishForm.hidden = true; byId('edit-wish').focus(); };
-wishForm.addEventListener('submit', event => {
-  event.preventDefault();
-  const photo = currentPhoto();
-  if (!photo) return;
+function saveWish(photo) {
   photo.wish = byId('wish-input').value.trim() || defaultWish;
   byId('wish').textContent = photo.wish;
   wishForm.hidden = true;
   setFlipped(true);
+}
+wishForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const photo = currentPhoto();
+  if (!photo) return;
+  saveWish(photo);
   byId('flip').focus();
   galleryMessage('祝福已保存到这张照片。');
 });
+
+function wrapWish(ctx, value, width) {
+  const segment = typeof Intl.Segmenter === 'function'
+    ? text => Array.from(new Intl.Segmenter('zh',{granularity:'grapheme'}).segment(text), item => item.segment)
+    : text => Array.from(text);
+  return value.replace(/\r\n?/g,'\n').split('\n').flatMap(paragraph => {
+    const lines = [];
+    let current = '';
+    for (const character of segment(paragraph)) {
+      const next = current + character;
+      if (current && ctx.measureText(next).width > width) {
+        lines.push(current.trimEnd());
+        current = character.trimStart();
+      } else current = next;
+    }
+    lines.push(current.trimEnd());
+    return lines;
+  });
+}
+
+function drawGreeting(photo) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1440;
+  const ctx = canvas.getContext('2d',{alpha:false});
+  const dark = ctx.createRadialGradient(540,575,0,540,620,850);
+  dark.addColorStop(0,'#213d2c');
+  dark.addColorStop(.62,'#0d2219');
+  dark.addColorStop(1,'#050d09');
+  ctx.fillStyle = dark;
+  ctx.fillRect(0,0,1080,1440);
+  const random = seeded(14122026);
+  ctx.fillStyle = '#e4bf81';
+  for (let i = 0; i < 310; i++) {
+    ctx.globalAlpha = .065 + random()*.24;
+    const size = .7 + random()**4*3;
+    ctx.fillRect(45 + random()*990,45 + random()*1350,size,size);
+  }
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#bb9b64';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(31,31,1018,1378);
+  ctx.fillStyle = '#e6c68f';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '32px Georgia, serif';
+  for (const x of [31,1049]) for (const y of [31,1409]) ctx.fillText('✦',x,y);
+  ctx.font = '22px Georgia, serif';
+  ctx.fillText('M E R R Y   C H R I S T M A S',540,105);
+  const serif = getComputedStyle(document.documentElement).getPropertyValue('--serif').trim();
+  ctx.fillStyle = '#f8e7c5';
+  ctx.font = '83px ' + serif;
+  ctx.fillText('冬 夜 来 信',540,187);
+
+  ctx.fillStyle = '#c5a876';
+  ctx.fillRect(173,263,734,594);
+  ctx.fillStyle = '#e8d6b1';
+  ctx.fillRect(176,266,728,588);
+  ctx.fillStyle = '#11231b';
+  ctx.fillRect(197,287,686,524);
+  const scale = Math.min(686/photo.canvas.width,524/photo.canvas.height);
+  const width = photo.canvas.width*scale;
+  const height = photo.canvas.height*scale;
+  ctx.drawImage(photo.canvas,540-width/2,549-height/2,width,height);
+  ctx.fillStyle = '#8d7047';
+  ctx.fillRect(504,831,72,2);
+
+  const paper = ctx.createLinearGradient(125,892,955,1350);
+  paper.addColorStop(0,'#e4cca3');
+  paper.addColorStop(.52,'#f4e5c5');
+  paper.addColorStop(1,'#d9bc8f');
+  ctx.fillStyle = paper;
+  ctx.fillRect(119,900,842,438);
+  ctx.strokeStyle = '#947344';
+  ctx.strokeRect(132,913,816,412);
+  ctx.fillStyle = '#4e3625';
+  ctx.font = '58px ' + serif;
+  ctx.fillText('圣诞快乐',540,986);
+  ctx.fillStyle = '#896842';
+  ctx.fillRect(475,1031,130,1.5);
+  ctx.fillStyle = '#4e3829';
+  let size = 42;
+  let lines;
+  for (; size >= 30; size -= 2) {
+    ctx.font = size + 'px ' + serif;
+    lines = wrapWish(ctx,photo.wish,706);
+    if (size*1.32*lines.length <= 236) break;
+  }
+  if (size < 30) {
+    size = 30;
+    lines = wrapWish(ctx,photo.wish.replace(/\s+/g,' '),706);
+  }
+  const lineHeight = size * 1.32;
+  for (let i = 0; i < lines.length; i++) {
+    ctx.fillText(lines[i],540,1175 + (i-(lines.length-1)/2)*lineHeight);
+  }
+  return canvas;
+}
+
+byId('save-card').onclick = () => {
+  const photo = currentPhoto();
+  if (!photo) return;
+  if (!wishForm.hidden) saveWish(photo);
+  const button = byId('save-card');
+  button.disabled = true;
+  try {
+    drawGreeting(photo).toBlob(blob => {
+      button.disabled = !currentPhoto();
+      if (!blob) { galleryMessage('贺卡暂时无法保存，请重试。'); return; }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = '冬夜来信-圣诞贺卡.png';
+      gallery.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url),60000);
+      galleryMessage('贺卡已生成，请查看浏览器下载。');
+    },'image/png');
+  } catch {
+    button.disabled = false;
+    galleryMessage('贺卡暂时无法保存，请重试。');
+  }
+};
+
 document.addEventListener('keydown', event => {
   if (!['ArrowLeft','ArrowRight'].includes(event.key) || event.altKey || event.metaKey ||
       event.ctrlKey || event.target.matches('input,textarea,[contenteditable="true"]')) return;
@@ -475,9 +606,11 @@ const pointFragment = [
   '  float core = exp(-r*r*42.);',
   '  float bloom = exp(-r*r*5.8) * (1. - smoothstep(.69, 1., r));',
   '  float line = exp(-min(abs(uv.x),abs(uv.y))*44. - r*5.);',
-  '  float sparkle = step(1.5,vKind) * line * .075;',
-  '  float alpha = (core*.78 + bloom*(.15 + vKind*.026) + sparkle) * vLight;',
-  '  vec3 color = mix(vTint, vec3(1.,.84,.64), core*(.21 + .14*step(1.5,vKind)));',
+  '  float jewel = step(1.5,vKind);',
+  '  float ruby = step(2.5,vKind);',
+  '  float sparkle = jewel * line * .092;',
+  '  float alpha = (core*.87 + bloom*(.217 + .028*vKind + .13*jewel) + sparkle) * vLight;',
+  '  vec3 color = mix(vTint, vec3(1.,.85,.66), core*(.18 + .16*jewel - .24*ruby));',
   '  gl_FragColor = vec4(color, min(alpha, .95));',
   '  #include <colorspace_fragment>',
   '}'
@@ -508,8 +641,8 @@ function makeScene(T) {
   let last = 0, elapsed = 0, frame = 0;
   let drag;
   const mats = [];
-  const greens = ['#246c51','#368c64','#4eb789','#75cfa2','#a5dcbe'];
-  const reds = ['#8d263b','#b33e4e','#d65260','#de7775'];
+  const greens = ['#247651','#359064','#53b68b','#7ace9f','#a5dcbe'];
+  const reds = ['#962b43','#b94850','#d34c5f','#e17c7e'];
   const golds = ['#be8844','#d5a957','#efcc87','#fff0c4'];
   const select = choices => choices[Math.floor(random() * choices.length)];
   const needleCount = smallDevice ? 3600 : 5600;
@@ -566,14 +699,14 @@ function makeScene(T) {
     const a = tau * random();
     const bend = .95 + .075*Math.cos(f*49 - a*3) + .037*Math.cos(a*7);
     const radius = radiusAt(f) * bend * (.42 + .57*Math.sqrt(random()));
-    foliage.push(point(f,a,radius,select(greens),2.7 + random() ** 2 * 3.05,0));
+    foliage.push(point(f,a,radius,select(greens),3.45 + random() ** 2 * 3.1,0));
   }
   for (let i = 0; i < redCount; i++) {
     const f = .025 + .93*random() ** 1.35;
     const radius = radiusAt(f) * (.84 + .17 * random());
     const focal = i % 18 === 0;
     foliage.push(point(f,random()*tau,radius,select(reds),
-      focal ? 11.5 + 2.3 * random() : 3.6 + random() ** 2 * 2.8,focal ? 2 : 0));
+      focal ? 12.2 + 3.0 * random() : 4.2 + random() ** 2 * 2.9,focal ? 3 : 0));
   }
   for (let i = 0; i < ribbonCount; i++) {
     const f = .018 + .96 * i / ribbonCount;
