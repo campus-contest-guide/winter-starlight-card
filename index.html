@@ -2,368 +2,985 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#081916">
-<meta name="description" content="一棵由星光组成的圣诞树，藏着送给你的冬日祝福。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06130f">
+<meta name="description" content="把喜欢的照片挂上星光圣诞树，在冬夜翻开一封祝福。">
 <title>冬夜来信 · 粒子圣诞贺卡</title>
 <style>
-:root{color-scheme:dark;--ink:#fff4d8;--soft:#c0c9b8;--gold:#eed49b;--line:#e6d4a54a}
+:root{color-scheme:dark;--ink:#f3e6cb;--gold:#d9b984;--muted:#aeb8aa;--line:#d9b98452;--serif:"Songti SC","STSong","Noto Serif SC","SimSun",serif}
 *{box-sizing:border-box}
-body{margin:0;background:#081916;color:var(--ink);font:16px system-ui,"Microsoft YaHei",sans-serif}
-button{font:inherit;cursor:pointer}
-button:focus-visible{outline:2px solid #fff4d8;outline-offset:5px}
-.stage{position:relative;isolation:isolate;min-height:100svh;display:grid;grid-template-rows:auto 1fr auto;padding:clamp(18px,4vw,52px);overflow:hidden;background:radial-gradient(ellipse at 50% 50%,#153a2d 0%,#0b201a 49%,#05110f 100%)}
-#sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
-.frame{position:absolute;inset:14px;border:1px solid #e6d4a526;pointer-events:none}
-.frame:before,.frame:after{content:"✦";position:absolute;top:-10px;color:#d8bb7b;font-size:14px;background:#081916;padding-inline:5px}
-.frame:before{left:-10px}.frame:after{right:-10px}
-header{text-align:center}
-.season{margin:0;color:var(--gold);font:13px Georgia,serif;letter-spacing:.32em;text-transform:uppercase}
-h1{margin:.22em 0 .12em;font:400 clamp(36px,6vw,68px)/1.2 "Noto Serif SC","Songti SC",SimSun,serif;letter-spacing:.13em;text-indent:.13em}
-header p:last-child{margin:.5rem 0 0;color:var(--soft)}
-.scene{min-height:340px}
-.controls{text-align:center;display:grid;justify-items:center;gap:12px}
-.buttons{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
-.buttons button,.back{min-height:44px;border:1px solid var(--line);border-radius:30px;background:#10251de0;color:var(--ink);padding:.55em 1.1em;font-size:14px;transition:background .18s,color .18s}
-.buttons button:hover,.back:hover{background:#284738}
-.buttons .primary{background:var(--gold);color:#251e10;border-color:transparent;font-weight:650}
-.buttons .primary:hover{background:#ffe9b6}
-button:disabled{opacity:.64;cursor:wait}
-#status{min-height:1.4em;color:var(--soft);font-size:13px;margin:0;max-width:26rem}
-dialog{width:min(86vw,480px);max-height:85svh;overflow:auto;border:1px solid #c9a767;border-radius:7px;background:#112b22;color:var(--ink);text-align:center;padding:clamp(25px,6vw,56px);box-shadow:0 0 75px #e0ac4633,0 20px 90px #0009}
-dialog::backdrop{background:#05110f8c;backdrop-filter:blur(2px)}
-dialog[open]{animation:arrive .52s both}
-@keyframes arrive{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
-.ornament{font-size:34px;color:var(--gold);margin-bottom:14px}
-dialog h2{font:400 clamp(29px,6vw,44px)/1.25 "Songti SC",SimSun,serif;letter-spacing:.08em;margin:.45em 0 .55em}
-.wish{font-size:16px;line-height:2;color:#f8e8c8;margin-bottom:26px}
-.gesture-help{margin:0;color:var(--soft);font-size:13px}
-@media(max-width:500px){.stage{padding:32px 24px 27px}.scene{min-height:320px}.buttons{max-width:310px}.buttons button{padding-inline:.85em}.frame{inset:9px}}
+body{margin:0;background:#020705;color:var(--ink);font:16px system-ui,"Microsoft YaHei",sans-serif}
+button,textarea{font:inherit}
+button{cursor:pointer}
+button:focus-visible,textarea:focus-visible,.viewport:focus-visible{outline:2px solid #efd49c;outline-offset:4px}
+button:disabled{cursor:default;opacity:.42}
+[hidden]{display:none!important}
+.stage{position:relative;isolation:isolate;min-height:100svh;display:grid;grid-template-rows:auto minmax(385px,1fr) auto;padding:clamp(35px,5.4vh,64px) 26px 31px;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#132d21 0,#06130f 43%,#020705 82%)}
+.stage::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;opacity:.2;background:repeating-linear-gradient(119deg,#8dba9208 0 1px,transparent 1px 4px)}
+.frame{position:absolute;inset:17px;border:1px solid #d9b98436;pointer-events:none;z-index:2}
+.corner{position:absolute;color:#b49a6e;font:19px/1 Georgia,serif;text-shadow:0 0 12px #d9b98470;transform:translate(-50%,-50%)}
+.corner:nth-child(1){left:0;top:0}.corner:nth-child(2){left:100%;top:0}.corner:nth-child(3){left:0;top:100%}.corner:nth-child(4){left:100%;top:100%}
+header{text-align:center;z-index:1;pointer-events:none;text-shadow:0 3px 20px #0008}
+.season{margin:0;color:var(--gold);font:11px Georgia,serif;letter-spacing:.38em;text-indent:.38em;text-transform:uppercase}
+h1{margin:.25em 0 .15em;font:400 clamp(42px,6.5vw,76px)/1.12 var(--serif);letter-spacing:.12em;text-indent:.12em}
+.subtitle{margin:.65rem 0 0;color:#bdc5b7;letter-spacing:.09em;font-size:clamp(13px,1.45vw,16px)}
+.viewport{position:relative;min-width:0;outline-offset:-5px!important;touch-action:pan-y;cursor:grab}
+.viewport.dragging{cursor:grabbing}
+.viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.controls{display:grid;justify-items:center;gap:10px;text-align:center;z-index:1}
+.buttons,.gallery-nav,.gallery-edit{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+.controls button,.gallery button{min-height:44px;border:1px solid var(--line);border-radius:50px;background:#0e1f18bd;color:var(--ink);padding:.55em 1.1em;font-size:14px;transition:background .2s,border-color .2s}
+.controls button{backdrop-filter:blur(12px)}
+.controls button:hover:not(:disabled),.gallery button:hover:not(:disabled){background:#25392a;border-color:#d9b98498}
+button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe6b4}
+#status{margin:0;min-height:1.5em;max-width:37rem;color:var(--muted);font-size:13px;line-height:1.55}
+.gallery{width:min(92vw,501px);max-height:94svh;padding:clamp(16px,4vw,29px);border:1px solid #c6a56f83;border-radius:13px;background:#0b1b14;color:var(--ink);text-align:center;box-shadow:0 22px 100px #000b}
+.gallery::backdrop{background:#010503a8;backdrop-filter:blur(5px)}
+.gallery[open]{animation:appear .24s both}
+@keyframes appear{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.gallery-head{display:flex;align-items:center;justify-content:space-between;min-height:39px;margin-bottom:9px}
+.gallery h2{margin:0;color:var(--ink);font:24px var(--serif)}
+.gallery .close{min-height:38px;width:38px;padding:0;font-size:22px;line-height:1}
+.gallery-count{font:13px Georgia,serif;color:var(--gold);min-width:48px;text-align:left}
+.flip-area{perspective:1050px;position:relative;width:min(100%,320px,44svh);margin:auto;aspect-ratio:1/1.11}
+.flip-card{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.24,.75,.25,1)}
+.flip-card.flipped{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:4px;backface-visibility:hidden;overflow:hidden;border:1px solid #bf9f67}
+.photo-front{background:#dfceaa;padding:5% 5% 12%;box-shadow:0 12px 18px #0005}
+.photo-front img{width:100%;height:100%;object-fit:cover;display:block;background:#152a22}
+.letter-back{transform:rotateY(180deg);display:grid;align-content:center;padding:12% 9%;color:#543a25;background:repeating-linear-gradient(0deg,#dbc39a19 0 1px,transparent 1px 5px),radial-gradient(ellipse at center,#f9e9c8,#d9bd8e);box-shadow:inset 0 0 0 7px #ecd8b1,inset 0 0 0 8px #a8874c80}
+.letter-back .season{color:#78542f;font-size:10px}
+.letter-back h3{font:400 clamp(21px,4vw,32px) var(--serif);margin:.45em 0}
+.letter-back p:last-child{margin:0;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;max-height:8em;overflow:auto;font-size:clamp(13px,2vw,16px)}
+.gallery-nav{margin:16px 0 10px}
+.gallery-edit{gap:5px 15px}
+.gallery-edit button{background:transparent;border-color:transparent;padding:0;min-height:40px;color:var(--muted);border-radius:4px}
+.gallery-edit button:hover:not(:disabled){background:transparent;border-color:transparent;color:#ffe1a8}
+.edit-form{margin:10px auto 0;text-align:left}
+.edit-form label{display:block;margin-bottom:6px;color:var(--gold);font-size:14px}
+.edit-form textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:74px;padding:10px;border:1px solid var(--line);border-radius:7px;background:#06120d;color:var(--ink)}
+.edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.gallery-message{min-height:1.4em;margin:0;color:var(--muted);font-size:13px}
+@media(max-width:530px){.stage{padding:38px 17px 28px;grid-template-rows:auto minmax(355px,1fr) auto}.frame{inset:11px}.buttons{max-width:335px;gap:6px}.controls button{padding-inline:.75em;font-size:13px}.subtitle{letter-spacing:.03em}.gallery{max-height:95svh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <main class="stage">
-  <canvas id="sky" aria-hidden="true"></canvas>
-  <div class="frame" aria-hidden="true"></div>
+  <div class="frame" aria-hidden="true"><i class="corner">✦</i><i class="corner">✦</i><i class="corner">✦</i><i class="corner">✦</i></div>
   <header>
     <p class="season">Merry Christmas</p>
     <h1>冬夜来信</h1>
-    <p>星光落在树上，祝福藏在这里。</p>
+    <p class="subtitle">星光落在树上，祝福藏在这里。</p>
   </header>
-  <div class="scene" aria-hidden="true"></div>
+  <div class="viewport" id="viewport" tabindex="0" role="region" aria-label="圣诞树。拖动或按左右方向键旋转，按回车翻阅照片。"></div>
   <footer class="controls">
     <div class="buttons">
-      <button class="primary" id="open">拆开祝福</button>
-      <button id="scatter">散成星光</button>
-      <button id="camera" aria-pressed="false">开启手势</button>
+      <button id="upload" type="button">上传照片</button>
+      <button id="browse" type="button">翻阅照片</button>
+      <button id="scatter" type="button" aria-pressed="false">散成星光</button>
+      <button id="camera" type="button" aria-pressed="false">开启手势</button>
     </div>
-    <p id="status" role="status">手势玩法：握拳聚拢 · 张手散开 · OK 拆信</p>
+    <p id="status" role="status">拖动旋转 · 点击树上的照片</p>
   </footer>
 </main>
-<dialog id="card" aria-labelledby="greeting">
-  <div class="ornament" aria-hidden="true">✦</div>
-  <p class="season">A Christmas Wish</p>
-  <h2 id="greeting">圣诞快乐</h2>
-  <p class="wish">愿你一切顺利，所愿皆成。<br>平安常伴，好运常来。<br>往后的日子，常有欢喜，也常有惊喜。</p>
-  <form method="dialog"><button class="back" autofocus>回到树下</button></form>
-</dialog>
+<input type="file" id="append-input" accept="image/*" multiple hidden>
+<input type="file" id="replace-input" accept="image/*" hidden>
 <video id="video" hidden muted playsinline></video>
+<dialog class="gallery" id="gallery" aria-labelledby="gallery-title">
+  <div class="gallery-head">
+    <span class="gallery-count" id="count"></span>
+    <h2 id="gallery-title">树上的来信</h2>
+    <button type="button" id="close-gallery" class="close" aria-label="关闭照片" autofocus>×</button>
+  </div>
+  <div class="flip-area" id="flip-area">
+    <div class="flip-card" id="flip-card">
+      <div class="face photo-front" id="photo-front"><img id="focus-image" alt=""></div>
+      <div class="face letter-back" id="letter-back" aria-hidden="true">
+        <p class="season">Merry Christmas</p>
+        <h3>圣诞快乐</h3>
+        <p id="wish"></p>
+      </div>
+    </div>
+  </div>
+  <div class="gallery-nav">
+    <button type="button" id="prev">上一张</button>
+    <button type="button" id="flip" aria-pressed="false">翻看祝福</button>
+    <button type="button" id="next">下一张</button>
+  </div>
+  <div class="gallery-edit">
+    <button type="button" id="add-in-gallery">添加照片</button>
+    <button type="button" id="replace">替换这张</button>
+    <button type="button" id="remove">删除这张</button>
+    <button type="button" id="edit-wish">编辑祝福</button>
+  </div>
+  <form class="edit-form" id="wish-form" hidden>
+    <label for="wish-input">写给看照片的人</label>
+    <textarea id="wish-input" rows="3" maxlength="160" required></textarea>
+    <div class="edit-actions"><button type="button" id="cancel-wish">取消</button><button type="submit">保存祝福</button></div>
+  </form>
+  <p class="gallery-message" id="gallery-message" role="status"></p>
+</dialog>
 <script>
 'use strict';
-const sky = document.querySelector('#sky');
-const ctx = sky.getContext('2d');
-const scene = document.querySelector('.scene');
-const card = document.querySelector('#card');
-const openButton = document.querySelector('#open');
-const scatterButton = document.querySelector('#scatter');
-const cameraButton = document.querySelector('#camera');
-const status = document.querySelector('#status');
-const video = document.querySelector('#video');
+const byId = id => document.getElementById(id);
+const viewport = byId('viewport');
+const gallery = byId('gallery');
+const appendInput = byId('append-input');
+const replaceInput = byId('replace-input');
+const browseButton = byId('browse');
+const scatterButton = byId('scatter');
+const wishForm = byId('wish-form');
+const flipCard = byId('flip-card');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const hint = status.textContent;
+const defaultWish = '愿你一切顺利，所愿皆成。\n平安常伴，好运常来。';
+const maxPhotos = 9;
 const tau = 2 * Math.PI;
-const palette = ['#72d7a2','#3b9f78','#a2e3af','#f4ca71','#ffeeb1','#ed8977'];
-let width, height, centerX, centerY, scale;
-let mode = 'tree', spread = 0, turn = 0, pointer = 0;
-let stream, hands, trackingFrame, candidate, candidateTime, latched, inFlight;
-let pendingCard;
+let sceneView;
+let scattered = false;
+let selected = 0;
+let nextPhotoId = 0;
+let replaceId;
+let importing = false;
+let flipped = false;
+let opener = browseButton;
 
-const tree = Array.from({length: 3300}, (_, i) => {
-  const layer = i % 6;
-  const fraction = Math.random();
-  const y = -.9 + layer * .23 + fraction * .34;
-  const radius = (.085 + layer * .071) * (.28 + fraction * .72) * Math.sqrt(Math.random());
-  return { y, radius, angle: Math.random() * tau, dot: .45 + Math.random() ** 3 * 1.7,
-    color: Math.random() < .9 ? i % 3 : 3 + i % 3, phase: Math.random() * tau,
-    dx: (Math.random() - .5) * 2.5, dy: (Math.random() - .5) * 2.15 };
-});
-for (let i = 0; i < 480; i++) {
-  const ratio = i / 479;
-  tree.push({ y: -.85 + ratio * 1.45, radius: .045 + ratio * .42,
-    angle: ratio * tau * 5.4, color: 3 + i % 2, phase: i,
-    dot: 1 + Math.random() * 1.1, dx: (Math.random() - .5) * 2.6, dy: (Math.random() - .5) * 2.1 });
-}
-for (let i = 0; i < 130; i++) {
-  tree.push({ y: .58 + Math.random() * .18, radius: .075 * Math.sqrt(Math.random()),
-    angle: Math.random() * tau, color: 3, phase: i,
-    dot: .6 + Math.random(), dx: (Math.random() - .5) * 2.4, dy: Math.random() - .3 });
-}
-const snow = Array.from({length: 135}, () => ({
-  x: Math.random(), y: Math.random(), size: .35 + Math.random() ** 3 * 2,
-  speed: .003 + Math.random() * .012, phase: Math.random() * tau
-}));
-
-function measure() {
-  const bounds = sky.getBoundingClientRect();
-  const space = scene.getBoundingClientRect();
-  const density = Math.min(devicePixelRatio || 1, 2);
-  width = bounds.width;
-  height = bounds.height;
-  sky.width = Math.round(width * density);
-  sky.height = Math.round(height * density);
-  ctx.setTransform(density, 0, 0, density, 0, 0);
-  centerX = width / 2;
-  centerY = space.top - bounds.top + space.height * .54;
-  scale = Math.min(space.height * .48, width * .83);
+function seeded(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
 }
 
-function star(x, y, size, alpha) {
-  ctx.globalAlpha = alpha;
-  const halo = ctx.createRadialGradient(x, y, 0, x, y, size * 3);
-  halo.addColorStop(0, '#ffd77575');
-  halo.addColorStop(1, '#ffd77500');
+function winterArt(variant) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 560;
+  canvas.height = 600;
+  const ctx = canvas.getContext('2d');
+  const random = seeded(63 + variant * 11);
+  const skies = [['#071c24','#3e6970'],['#231720','#80564c'],['#151d33','#526f85']];
+  const sky = ctx.createLinearGradient(0, 0, 0, 460);
+  sky.addColorStop(0, skies[variant][0]);
+  sky.addColorStop(1, skies[variant][1]);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 560, 600);
+  const moonX = [369,355,222][variant];
+  const halo = ctx.createRadialGradient(moonX, 145, 2, moonX, 145, 122);
+  halo.addColorStop(0, '#f6d79780');
+  halo.addColorStop(1, '#f6d79700');
   ctx.fillStyle = halo;
-  ctx.fillRect(x - size * 3, y - size * 3, size * 6, size * 6);
+  ctx.fillRect(moonX - 122, 23, 244, 244);
+  ctx.fillStyle = '#f3deac';
   ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const angle = i * Math.PI / 5 - Math.PI / 2;
-    const radius = i % 2 ? size * .35 : size;
-    ctx.lineTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
-  }
-  ctx.closePath();
-  ctx.fillStyle = '#fff0bb';
+  ctx.arc(moonX, 145, variant === 1 ? 32 : 42, 0, tau);
   ctx.fill();
-}
-
-function draw(now) {
-  const time = reduced.matches ? 0 : now / 1000;
-  const target = mode === 'tree' ? 0 : mode === 'scatter' ? .62 : 1;
-  spread = reduced.matches ? target : spread + (target - spread) * .055;
-  turn += (pointer - turn) * .045;
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = '#f8dfae';
-  for (const flake of snow) {
-    ctx.globalAlpha = .25 + .17 * Math.sin(time + flake.phase);
-    const x = flake.x * width + Math.sin(time * .45 + flake.phase) * 18;
-    const y = (flake.y + time * flake.speed) % 1 * height;
+  for (let i = 0; i < 190; i++) {
+    ctx.globalAlpha = random() * .75;
+    ctx.fillRect(random() * 560, random() * 355, .8 + random() * 2, 1 + random() * 2);
+  }
+  ctx.globalAlpha = 1;
+  for (let layer = 0; layer < 3; layer++) {
+    const base = 338 + layer * 70;
+    ctx.fillStyle = ['#9caeb1','#647c81','#344f55'][layer];
     ctx.beginPath();
-    ctx.arc(x, y, flake.size, 0, tau);
+    ctx.moveTo(0, 600);
+    for (let x = 0; x <= 560; x += 8) {
+      const slope = Math.sin(x / (79 + layer * 23) + layer + variant);
+      const ridge = Math.sin(x / 24 + layer) * (layer === 0 ? 13 : 7);
+      ctx.lineTo(x, base + slope * (63 - 12 * layer) + ridge);
+    }
+    ctx.lineTo(560, 600);
     ctx.fill();
   }
-  const angle = time * .29 + turn;
-  const fade = 1 - spread;
-  for (const p of tree) {
-    const theta = p.angle + angle;
-    const depth = Math.sin(theta) * p.radius;
-    const perspective = 1 + depth * .36;
-    const x = centerX + scale * (Math.cos(theta) * p.radius * perspective * fade + p.dx * spread);
-    const y = centerY + scale * ((p.y - .015 + depth * .13) * perspective * fade + p.dy * spread);
-    const twinkle = .78 + .22 * Math.sin(time * 2.1 + p.phase);
-    const dot = p.dot * perspective * Math.max(.73, scale / 245);
-    ctx.globalAlpha = twinkle * (.65 + depth * .5);
-    ctx.fillStyle = palette[p.color];
-    ctx.fillRect(x, y, dot, dot);
+  for (let i = 0; i < 48; i++) {
+    const x = random() * 560;
+    const base = 477 + random() * 135;
+    const height = 22 + random() * (55 + (base - 477) * .85);
+    ctx.fillStyle = ['#122e30','#102528','#1c3838'][i % 3];
+    for (let part = 0; part < 4; part++) {
+      const y = base - height + height * part * .2;
+      const half = height * (.10 + part * .034);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + half, y + height * .45);
+      ctx.lineTo(x - half, y + height * .45);
+      ctx.fill();
+    }
   }
-  star(centerX, centerY - scale * 1.005, Math.max(10, scale * .062), fade);
-  ctx.globalAlpha = 1;
-  requestAnimationFrame(draw);
+  if (variant === 1) {
+    const light = ctx.createRadialGradient(288, 462, 2, 288, 462, 74);
+    light.addColorStop(0, '#efb26070');
+    light.addColorStop(1, '#efb26000');
+    ctx.fillStyle = light;
+    ctx.fillRect(214, 388, 148, 148);
+    ctx.fillStyle = '#51372e';
+    ctx.fillRect(255, 430, 80, 55);
+    ctx.beginPath();
+    ctx.moveTo(244, 437);
+    ctx.lineTo(286, 394);
+    ctx.lineTo(345, 437);
+    ctx.fill();
+    ctx.strokeStyle = '#d0c6b2';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(244, 430);
+    ctx.lineTo(286, 391);
+    ctx.lineTo(345, 430);
+    ctx.stroke();
+    ctx.fillStyle = '#ffd088';
+    ctx.fillRect(267, 447, 17, 19);
+    ctx.fillRect(304, 447, 15, 19);
+  }
+  return canvas;
 }
 
-function setMode(next) {
-  mode = next;
-  scatterButton.textContent = next === 'tree' ? '散成星光' : '聚成圣诞树';
+function photoRecord(canvas, label, demo = false) {
+  return {id: String(++nextPhotoId), canvas, label, demo,
+    source: canvas.toDataURL('image/jpeg', .86), wish: defaultWish};
 }
-function reveal() {
-  if (card.open || pendingCard) return;
-  setMode('card');
-  pendingCard = setTimeout(() => {
-    pendingCard = undefined;
-    card.showModal();
-  }, reduced.matches ? 0 : 430);
+
+let photos = ['霜岭月夜','雪中灯火','松林冬月'].map((label, i) => photoRecord(winterArt(i), label, true));
+const currentPhoto = () => photos[selected];
+function statusMessage(message) { byId('status').textContent = message; }
+function galleryMessage(message) { byId('gallery-message').textContent = message; }
+
+function setFlipped(value) {
+  flipped = value && !!currentPhoto();
+  flipCard.classList.toggle('flipped', flipped);
+  byId('photo-front').setAttribute('aria-hidden', String(flipped));
+  byId('letter-back').setAttribute('aria-hidden', String(!flipped));
+  byId('flip').setAttribute('aria-pressed', String(flipped));
+  byId('flip').textContent = flipped ? '翻回照片' : '翻看祝福';
 }
-openButton.addEventListener('click', reveal);
-scatterButton.addEventListener('click', () => {
-  if (pendingCard) return;
-  setMode(mode === 'tree' ? 'scatter' : 'tree');
+
+function renderGallery(direction = 0) {
+  const photo = currentPhoto();
+  const image = byId('focus-image');
+  wishForm.hidden = true;
+  setFlipped(false);
+  byId('flip-area').hidden = !photo;
+  byId('count').textContent = photo ? (selected + 1) + ' / ' + photos.length : '0 / 9';
+  for (const id of ['flip','replace','remove','edit-wish']) byId(id).disabled = !photo;
+  byId('prev').disabled = byId('next').disabled = photos.length < 2;
+  if (photo) {
+    image.src = photo.source;
+    image.alt = photo.label;
+    byId('wish').textContent = photo.wish;
+    if (direction && !reduced.matches) {
+      image.animate([{opacity:.25, transform:'translateX(' + direction * 13 + 'px)'},{opacity:1, transform:'none'}],
+        {duration:280, easing:'ease-out'});
+    }
+  } else {
+    image.removeAttribute('src');
+    image.alt = '';
+  }
+  galleryMessage(photo ? '' : '树上还没有照片。');
+}
+
+function openGallery(photoId = currentPhoto()?.id, trigger = browseButton) {
+  const index = photos.findIndex(photo => photo.id === photoId);
+  if (index >= 0) selected = index;
+  renderGallery();
+  if (!gallery.open) {
+    opener = trigger;
+    gallery.showModal();
+  }
+}
+
+function movePhoto(direction) {
+  if (photos.length < 2 || !wishForm.hidden) return;
+  selected = (selected + direction + photos.length) % photos.length;
+  renderGallery(direction);
+}
+
+function setScattered(value) {
+  scattered = value;
+  scatterButton.textContent = value ? '聚成圣诞树' : '散成星光';
+  scatterButton.setAttribute('aria-pressed', String(value));
+  sceneView?.wake();
+}
+
+async function readPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, 1120 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const ctx = canvas.getContext('2d', {alpha:false});
+    ctx.fillStyle = '#15241a';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return photoRecord(canvas, file.name);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function uploadMessage(message) {
+  if (gallery.open) galleryMessage(message);
+  else statusMessage(message);
+}
+
+appendInput.addEventListener('change', async () => {
+  const files = [...appendInput.files];
+  appendInput.value = '';
+  if (!files.length || importing) return;
+  const onlyExamples = photos.length > 0 && photos.every(photo => photo.demo);
+  const slots = maxPhotos - (onlyExamples ? 0 : photos.length);
+  if (!slots) { uploadMessage('最多可挂 9 张照片，请先删除或替换一张。'); return; }
+  importing = true;
+  const accepted = [];
+  for (const file of files.slice(0, slots)) {
+    try { accepted.push(await readPhoto(file)); } catch { /* Other valid files can still be added. */ }
+  }
+  if (accepted.length) {
+    if (onlyExamples) photos = photos.filter(photo => !photo.demo);
+    selected = photos.length;
+    photos.push(...accepted);
+    sceneView?.updatePhotos();
+    setScattered(false);
+    if (gallery.open) renderGallery();
+  }
+  const notes = [];
+  if (accepted.length) notes.push('已挂上 ' + accepted.length + ' 张照片。');
+  if (files.length > slots) notes.push('树上最多可挂 9 张，超出的照片已跳过。');
+  if (accepted.length < Math.min(files.length, slots)) notes.push('有照片无法读取，请试试 JPG、PNG 或 WebP。');
+  uploadMessage(notes.join(' '));
+  importing = false;
 });
-card.addEventListener('close', () => {
-  setMode('tree');
-  openButton.focus();
+
+replaceInput.addEventListener('change', async () => {
+  const file = replaceInput.files[0];
+  const id = replaceId;
+  replaceInput.value = '';
+  if (!file || importing) return;
+  importing = true;
+  try {
+    const replacement = await readPhoto(file);
+    const index = photos.findIndex(photo => photo.id === id);
+    if (index < 0) return;
+    photos[index] = {...replacement, id, wish:photos[index].wish};
+    sceneView?.updatePhotos();
+    if (gallery.open) renderGallery();
+    uploadMessage('照片已替换。');
+  } catch {
+    uploadMessage('这张图片无法读取，请试试 JPG、PNG 或 WebP。');
+  } finally { importing = false; }
 });
-scene.addEventListener('pointermove', (event) => {
-  pointer = (event.clientX / width - .5) * 2;
+
+byId('upload').onclick = byId('add-in-gallery').onclick = () => {
+  if (importing) return;
+  if (photos.length === maxPhotos && photos.some(photo => !photo.demo)) {
+    uploadMessage('最多可挂 9 张照片，请先删除或替换一张。');
+  } else appendInput.click();
+};
+browseButton.onclick = () => openGallery();
+scatterButton.onclick = () => setScattered(!scattered);
+byId('close-gallery').onclick = () => gallery.close();
+gallery.addEventListener('close', () => { wishForm.hidden = true; opener.focus(); });
+gallery.addEventListener('click', event => {
+  if (event.target !== gallery) return;
+  const bounds = gallery.getBoundingClientRect();
+  if (event.clientX < bounds.left || event.clientX > bounds.right ||
+      event.clientY < bounds.top || event.clientY > bounds.bottom) gallery.close();
 });
-scene.addEventListener('pointerleave', () => { pointer = 0; });
+byId('prev').onclick = () => movePhoto(-1);
+byId('next').onclick = () => movePhoto(1);
+byId('flip').onclick = () => setFlipped(!flipped);
+byId('flip-area').onclick = event => {
+  if (!window.getSelection()?.toString() && !event.target.closest('#wish')) setFlipped(!flipped);
+};
+byId('replace').onclick = () => {
+  if (!currentPhoto() || importing) return;
+  replaceId = currentPhoto().id;
+  replaceInput.click();
+};
+byId('remove').onclick = () => {
+  if (!currentPhoto() || importing) return;
+  photos.splice(selected, 1);
+  selected = Math.max(0, Math.min(selected, photos.length - 1));
+  sceneView?.updatePhotos();
+  renderGallery();
+  if (photos.length) galleryMessage('已从树上取下照片。');
+  (photos.length ? byId('flip') : byId('add-in-gallery')).focus();
+};
+byId('edit-wish').onclick = () => {
+  if (!currentPhoto()) return;
+  wishForm.hidden = false;
+  const field = byId('wish-input');
+  field.value = currentPhoto().wish;
+  field.focus();
+};
+byId('cancel-wish').onclick = () => { wishForm.hidden = true; byId('edit-wish').focus(); };
+wishForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const photo = currentPhoto();
+  if (!photo) return;
+  photo.wish = byId('wish-input').value.trim() || defaultWish;
+  byId('wish').textContent = photo.wish;
+  wishForm.hidden = true;
+  setFlipped(true);
+  byId('flip').focus();
+  galleryMessage('祝福已保存到这张照片。');
+});
+document.addEventListener('keydown', event => {
+  if (!['ArrowLeft','ArrowRight'].includes(event.key) || event.altKey || event.metaKey ||
+      event.ctrlKey || event.target.matches('input,textarea,[contenteditable="true"]')) return;
+  const direction = event.key === 'ArrowRight' ? 1 : -1;
+  if (gallery.open) {
+    event.preventDefault();
+    movePhoto(direction);
+  } else if (sceneView) {
+    event.preventDefault();
+    sceneView.rotate(direction * .34);
+  }
+});
+viewport.addEventListener('keydown', event => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    openGallery(undefined, viewport);
+  }
+});
+
+const pointVertex = [
+  'uniform float time, dispersed, density, reflected;',
+  'attribute vec3 tint, orbit;',
+  'attribute float diameter, phase, kind;',
+  'varying vec3 vTint;',
+  'varying float vLight, vKind;',
+  'void main() {',
+  '  float angle = time * .085 + orbit.y * .12;',
+  '  vec3 p = vec3(cos(angle)*orbit.x - sin(angle)*orbit.z, orbit.y, sin(angle)*orbit.x + cos(angle)*orbit.z);',
+  '  p = mix(position, p, dispersed);',
+  '  p.y += sin(time * .95 + phase) * (.014 + dispersed * .06);',
+  '  float reflectionFade = reflected > .5 ? exp(-(p.y+2.66)*1.1)*.125*(1.-dispersed) : 1.;',
+  '  if (reflected > .5) p.y = -2.70 - (p.y + 2.66) * .27;',
+  '  vec4 view = modelViewMatrix * vec4(p, 1.);',
+  '  gl_Position = projectionMatrix * view;',
+  '  float depth = clamp(12. / -view.z, .5, 1.72);',
+  '  gl_PointSize = max(1., diameter * density * depth * mix(1., .70, reflected));',
+  '  vTint = tint;',
+  '  vKind = kind;',
+  '  vLight = reflectionFade * (.74 + .26*sin(time * (1.2 + kind*.25) + phase)) * clamp(depth, .69, 1.24);',
+  '}'
+].join('\n');
+const pointFragment = [
+  'varying vec3 vTint;',
+  'varying float vLight, vKind;',
+  'void main() {',
+  '  vec2 uv = gl_PointCoord * 2. - 1.;',
+  '  float r = length(uv);',
+  '  float core = exp(-r*r*42.);',
+  '  float bloom = exp(-r*r*5.8) * (1. - smoothstep(.69, 1., r));',
+  '  float line = exp(-min(abs(uv.x),abs(uv.y))*44. - r*5.);',
+  '  float sparkle = step(1.5,vKind) * line * .075;',
+  '  float alpha = (core*.78 + bloom*(.15 + vKind*.026) + sparkle) * vLight;',
+  '  vec3 color = mix(vTint, vec3(1.,.84,.64), core*(.21 + .14*step(1.5,vKind)));',
+  '  gl_FragColor = vec4(color, min(alpha, .95));',
+  '  #include <colorspace_fragment>',
+  '}'
+].join('\n');
+
+function makeScene(T) {
+  const random = seeded(21917);
+  const renderer = new T.WebGLRenderer({alpha:true, antialias:false, powerPreference:'high-performance'});
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(32, 1, .1, 100);
+  camera.position.set(0, .24, 12);
+  camera.lookAt(0, -.035, 0);
+  const tree = new T.Group();
+  scene.add(tree);
+  const ground = -2.68;
+  const treeTop = 2.43;
+  const treeHeight = treeTop - ground;
+  const photosGroup = new T.Group();
+  tree.add(photosGroup);
+  const raycaster = new T.Raycaster();
+  const mouse = new T.Vector2();
+  const smallDevice = matchMedia('(max-width: 560px)').matches;
+  let orbitAngle = .04;
+  let targetAngle = .04;
+  let blend = scattered ? 1 : 0;
+  let last = 0, elapsed = 0, frame = 0;
+  let drag;
+  const mats = [];
+  const greens = ['#246c51','#368c64','#4eb789','#75cfa2','#a5dcbe'];
+  const reds = ['#8d263b','#b33e4e','#d65260','#de7775'];
+  const golds = ['#be8844','#d5a957','#efcc87','#fff0c4'];
+  const select = choices => choices[Math.floor(random() * choices.length)];
+  const needleCount = smallDevice ? 3600 : 5600;
+  const redCount = Math.round(needleCount * 25 / 55);
+  const ribbonCount = Math.round(needleCount * 20 / 55);
+  const radiusAt = fraction => .03 + 1.73 * Math.pow(1 - fraction, 1.035);
+
+  function openOrbit() {
+    const r = .25 + Math.sqrt(random()) * (smallDevice ? 4.2 : 6.7);
+    const a = random() * tau;
+    return [r * Math.cos(a), Math.sin(a * 2 + r * .65) * .64 + (random() - .5) * 4.6, r * Math.sin(a) * .83];
+  }
+
+  function point(fraction, angle, radius, tint, size, kind) {
+    return {position:[Math.cos(angle)*radius, ground + fraction*treeHeight, Math.sin(angle)*radius],
+      orbit:openOrbit(), tint, size, phase:random()*tau, kind};
+  }
+
+  function pointCloud(entries) {
+    const geometry = new T.BufferGeometry();
+    const xyz = [], orbit = [], tint = [], size = [], phase = [], kind = [];
+    const color = new T.Color();
+    for (const p of entries) {
+      xyz.push(...p.position);
+      orbit.push(...p.orbit);
+      tint.push(...color.set(p.tint).toArray());
+      size.push(p.size);
+      phase.push(p.phase);
+      kind.push(p.kind);
+    }
+    for (const [name, values, amount] of [
+      ['position',xyz,3], ['orbit',orbit,3], ['tint',tint,3], ['diameter',size,1], ['phase',phase,1], ['kind',kind,1]
+    ]) geometry.setAttribute(name, new T.Float32BufferAttribute(values, amount));
+    return geometry;
+  }
+
+  function points(geometry, parent, reflected = 0) {
+    const material = new T.ShaderMaterial({
+      uniforms:{time:{value:0}, dispersed:{value:0}, density:{value:1}, reflected:{value:reflected}},
+      vertexShader:pointVertex, fragmentShader:pointFragment,
+      transparent:true, depthWrite:false, blending:T.AdditiveBlending
+    });
+    const object = new T.Points(geometry, material);
+    object.frustumCulled = false;
+    object.renderOrder = reflected ? 0 : 1;
+    parent.add(object);
+    mats.push(material.uniforms);
+    return object;
+  }
+
+  const foliage = [];
+  for (let i = 0; i < needleCount; i++) {
+    const f = random() ** 1.16;
+    const a = tau * random();
+    const bend = .95 + .075*Math.cos(f*49 - a*3) + .037*Math.cos(a*7);
+    const radius = radiusAt(f) * bend * (.42 + .57*Math.sqrt(random()));
+    foliage.push(point(f,a,radius,select(greens),2.7 + random() ** 2 * 3.05,0));
+  }
+  for (let i = 0; i < redCount; i++) {
+    const f = .025 + .93*random() ** 1.35;
+    const radius = radiusAt(f) * (.84 + .17 * random());
+    const focal = i % 18 === 0;
+    foliage.push(point(f,random()*tau,radius,select(reds),
+      focal ? 11.5 + 2.3 * random() : 3.6 + random() ** 2 * 2.8,focal ? 2 : 0));
+  }
+  for (let i = 0; i < ribbonCount; i++) {
+    const f = .018 + .96 * i / ribbonCount;
+    const a = f*tau*4.15 + (random() - .5) * .48;
+    const ribbon = i % 4 !== 0;
+    const radius = radiusAt(f) * ((ribbon ? 1.02 : .72) + .11*random());
+    const size = i % 27 === 0 ? 11 + random()*2.4 : 3.5 + random() * (ribbon ? 4.1 : 1.8);
+    foliage.push(point(f,ribbon ? a : random()*tau,radius,select(golds),size,size > 10 ? 2 : 1));
+  }
+  for (let i = 0; i < 144; i++) {
+    foliage.push(point(-(random()*.043),random()*tau,.08 + random()*.15,'#ba8650',2.2+random()*3,0));
+  }
+  const foliageGeometry = pointCloud(foliage);
+  points(foliageGeometry, tree);
+  points(foliageGeometry, tree, 1);
+  const sky = [];
+  for (let i = 0; i < (smallDevice ? 235 : 440); i++) {
+    const position = [(random()-.5)*32,(random()-.5)*10,-4-random()*9];
+    sky.push({position,orbit:position,tint:select(['#68553d','#6b826d','#a28d63','#718d7f']),
+      size:2.7+random()**3*4,phase:random()*tau,kind:0});
+  }
+  for (let i = 0; i < 210; i++) {
+    const r = .42 + random() ** .55 * 2.32;
+    const a = random()*tau;
+    const position = [r*Math.cos(a),ground-.095 + random()*.10,r*Math.sin(a)];
+    sky.push({position,orbit:position,tint:select(['#93714b','#615b3f','#4a6955']),
+      size:2+random()**2*3.3,phase:random()*tau,kind:0});
+  }
+  const background = points(pointCloud(sky), scene);
+  background.renderOrder = -1;
+  background.material.depthTest = false;
+
+  function starTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    const glow = ctx.createRadialGradient(128,128,0,128,128,122);
+    glow.addColorStop(0,'#ffdc8d88');
+    glow.addColorStop(.18,'#ffd99655');
+    glow.addColorStop(.40,'#e7ae4425');
+    glow.addColorStop(1,'#d0953500');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0,0,256,256);
+    const sheen = ctx.createLinearGradient(106,94,151,161);
+    sheen.addColorStop(0,'#fff3d3');
+    sheen.addColorStop(.61,'#ffdc93');
+    sheen.addColorStop(1,'#bf8650');
+    ctx.fillStyle = sheen;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI/2 + i*Math.PI/5;
+      const r = i % 2 ? 16 : 43;
+      ctx.lineTo(128+r*Math.cos(a),128+r*Math.sin(a));
+    }
+    ctx.closePath();
+    ctx.fill();
+    const texture = new T.CanvasTexture(canvas);
+    texture.colorSpace = T.SRGBColorSpace;
+    return texture;
+  }
+  const star = new T.Sprite(new T.SpriteMaterial({map:starTexture(), transparent:true,
+    depthWrite:false, blending:T.AdditiveBlending}));
+  star.position.set(0,2.58,0);
+  star.scale.set(1.47,1.47,1);
+  star.renderOrder = 2;
+  tree.add(star);
+
+  const photoGeometry = new T.PlaneGeometry(.55,.65);
+  function cover(ctx, image, x, y, width, height) {
+    const crop = Math.min(image.width / width, image.height / height);
+    const sw = crop * width, sh = crop * height;
+    ctx.drawImage(image,(image.width-sw)/2,(image.height-sh)/2,sw,sh,x,y,width,height);
+  }
+  function printTexture(photo) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 302;
+    const ctx = canvas.getContext('2d');
+    ctx.strokeStyle = '#debc7f';
+    ctx.lineWidth = 3.3;
+    ctx.beginPath();
+    ctx.moveTo(121,38);
+    ctx.quadraticCurveTo(115,9,128,7);
+    ctx.quadraticCurveTo(138,9,136,38);
+    ctx.stroke();
+    ctx.fillStyle = '#b28c50';
+    ctx.fillRect(4,33,248,265);
+    ctx.fillStyle = '#e0c99d';
+    ctx.fillRect(7,36,242,259);
+    cover(ctx,photo.canvas,16,45,224,218);
+    ctx.fillStyle = '#81633c';
+    ctx.fillRect(117,278,22,2);
+    const map = new T.CanvasTexture(canvas);
+    map.colorSpace = T.SRGBColorSpace;
+    return map;
+  }
+
+  function updatePhotos() {
+    for (const mesh of [...photosGroup.children]) {
+      photosGroup.remove(mesh);
+      mesh.material.map.dispose();
+      mesh.material.dispose();
+    }
+    photos.forEach((photo, index) => {
+      const fraction = photos.length === 1 ? .48 : .18 + index / (photos.length - 1) * .62;
+      const a = .75 + index * Math.PI * (3 - Math.sqrt(5));
+      const radius = radiusAt(fraction) + .13;
+      const mat = new T.MeshBasicMaterial({map:printTexture(photo), transparent:true, alphaTest:.12, side:T.DoubleSide});
+      const mesh = new T.Mesh(photoGeometry, mat);
+      mesh.position.set(radius*Math.cos(a),ground + fraction*treeHeight,radius*Math.sin(a));
+      mesh.userData = {id:photo.id, a, fraction};
+      mesh.renderOrder = 2;
+      photosGroup.add(mesh);
+    });
+    wake();
+  }
+
+  function sizeCanvas() {
+    const width = Math.max(1, viewport.clientWidth);
+    const height = Math.max(1, viewport.clientHeight);
+    const ratio = Math.min(devicePixelRatio || 1, smallDevice ? 1.5 : 1.7);
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(width,height,false);
+    camera.aspect = width / height;
+    camera.position.z = 12 * Math.max(1,.48/camera.aspect);
+    camera.updateProjectionMatrix();
+    for (const uniforms of mats) uniforms.density.value = ratio * Math.max(.72, Math.min(1.21, height/510));
+    wake();
+  }
+
+  function render(now) {
+    frame = 0;
+    const dt = last ? Math.min((now-last)/1000,.05) : 1/60;
+    last = now;
+    if (!reduced.matches) elapsed += dt;
+    const desired = scattered ? 1 : 0;
+    blend = reduced.matches ? desired : T.MathUtils.damp(blend, desired, 3.2, dt);
+    if (!drag && !gallery.open && !reduced.matches) targetAngle += dt * (scattered ? .075 : .13);
+    orbitAngle = reduced.matches ? targetAngle : T.MathUtils.damp(orbitAngle,targetAngle,10,dt);
+    tree.rotation.y = orbitAngle;
+    for (const uniforms of mats) {
+      uniforms.time.value = elapsed;
+      uniforms.dispersed.value = blend;
+    }
+    star.material.opacity = (1-blend) * (.92 + .08*Math.sin(elapsed*1.4));
+    for (const mesh of photosGroup.children) {
+      const {a,fraction} = mesh.userData;
+      mesh.visible = blend < .42;
+      mesh.position.y = ground + fraction*treeHeight + Math.sin(elapsed*1.67 + a)*.044;
+      mesh.rotation.y = -orbitAngle + Math.sin(a - orbitAngle)*.22;
+      mesh.rotation.z = Math.sin(a + elapsed*1.18)*.12;
+      mesh.material.opacity = Math.max(0,1-blend*2.5);
+    }
+    renderer.render(scene,camera);
+    if (!reduced.matches && !document.hidden) wake();
+  }
+
+  function wake() { if (!frame && !document.hidden) frame = requestAnimationFrame(render); }
+  function rotate(delta) { targetAngle += delta; wake(); }
+  function hitPhoto(event) {
+    if (blend >= .35) return;
+    const bounds = viewport.getBoundingClientRect();
+    mouse.set((event.clientX-bounds.left)/bounds.width*2-1,1-(event.clientY-bounds.top)/bounds.height*2);
+    raycaster.setFromCamera(mouse,camera);
+    return raycaster.intersectObjects(photosGroup.children,false)[0]?.object.userData.id;
+  }
+  viewport.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    drag = {id:event.pointerId,startX:event.clientX,startY:event.clientY,previous:event.clientX,moved:false};
+    viewport.setPointerCapture(event.pointerId);
+  });
+  viewport.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) {
+      if (event.pointerType === 'mouse') viewport.style.cursor = hitPhoto(event) ? 'pointer' : '';
+      return;
+    }
+    const x = event.clientX;
+    if (!drag.moved && Math.hypot(x-drag.startX,event.clientY-drag.startY) > 6) {
+      drag.moved = true;
+      viewport.style.cursor = '';
+      viewport.classList.add('dragging');
+    }
+    if (drag.moved) rotate((x-drag.previous)*.009);
+    drag.previous = x;
+  });
+  viewport.addEventListener('pointerup', event => {
+    if (drag?.id !== event.pointerId) return;
+    const id = !drag.moved && hitPhoto(event);
+    if (id) openGallery(id,viewport);
+    drag = undefined;
+    viewport.classList.remove('dragging');
+  });
+  viewport.addEventListener('lostpointercapture', () => {
+    drag = undefined;
+    viewport.classList.remove('dragging');
+  });
+  renderer.domElement.addEventListener('webglcontextlost', () => statusMessage('3D 画面暂时中断，照片仍可翻阅。'));
+  renderer.domElement.addEventListener('webglcontextrestored', wake);
+  reduced.addEventListener('change', wake);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = 0; wake(); } });
+  viewport.append(renderer.domElement);
+  new ResizeObserver(sizeCanvas).observe(viewport);
+  sizeCanvas();
+  updatePhotos();
+  return {rotate,updatePhotos,wake};
+}
+
+async function startScene() {
+  const sources = [
+    'https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.module.min.js',
+    'https://unpkg.com/three@0.178.0/build/three.module.min.js'
+  ];
+  try {
+    const T = await withDeadline(import(sources[0]),4500)
+      .catch(() => withDeadline(import(sources[1]),8500));
+    sceneView = makeScene(T);
+  } catch {
+    statusMessage('3D 画面暂时无法启动，仍可上传和翻阅照片。');
+  }
+}
 
 const modelVersion = '0.4.1675469240';
-const cdn = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@' + modelVersion + '/';
-let modelAsset = location.protocol === 'file:'
-  ? file => cdn + file
-  : file => new URL('./' + file + '?mediapipe=' + modelVersion, location.href).href;
+const publicModel = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@' + modelVersion + '/';
+const modelPaths = location.protocol === 'file:' ? [publicModel] : [new URL('./',location.href).href,publicModel];
+const video = byId('video');
+const cameraButton = byId('camera');
+const handHint = '张手散开 · 握拳聚拢 · 挥手切换 · 捏合翻面';
+let stream, tracker, cameraRun = 0, cameraFrame;
+let handState, handStateStarted, gestureLatch, swipeAnchor, lastSwipe = -Infinity;
+let trackingTask;
 
-function loadHandsScript(src) {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    const timer = setTimeout(() => fail(new Error('model timeout')), 18000);
-    function fail(error) {
+function withDeadline(promise, ms) {
+  let timer;
+  return Promise.race([promise,new Promise((_,fail) => {
+    timer = setTimeout(() => fail(new Error('手势模型初始化超时')),ms);
+  })]).finally(() => clearTimeout(timer));
+}
+
+function loadHandsScript(url) {
+  return new Promise((resolve,reject) => {
+    const source = document.createElement('script');
+    const timer = setTimeout(() => finish(false),9500);
+    function finish(success) {
       clearTimeout(timer);
-      script.remove();
-      reject(error);
+      source.onload = source.onerror = null;
+      if (success && globalThis.Hands) resolve();
+      else { source.remove(); reject(new Error('手势脚本加载失败')); }
     }
-    script.src = src;
-    script.onload = () => { clearTimeout(timer); resolve(); };
-    script.onerror = () => fail(new Error('model unavailable'));
-    document.head.append(script);
+    source.src = url;
+    source.onload = () => finish(true);
+    source.onerror = () => finish(false);
+    document.head.append(source);
   });
 }
-async function prepareHands() {
-  if (hands) return;
-  if (!globalThis.Hands) {
+
+async function loadTracker(run) {
+  if (tracker) return tracker;
+  for (const base of modelPaths) {
+    if (run !== cameraRun) return;
+    const local = base !== publicModel;
+    const locateFile = file => base + file + (local ? '?mediapipe=' + modelVersion : '');
+    let detector, initialized;
     try {
-      await loadHandsScript(modelAsset('hands.js'));
-    } catch (error) {
-      if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) throw error;
-      modelAsset = file => cdn + file;
-      await loadHandsScript(modelAsset('hands.js'));
+      if (!globalThis.Hands) await loadHandsScript(locateFile('hands.js'));
+      if (run !== cameraRun) return;
+      detector = new globalThis.Hands({locateFile});
+      detector.setOptions({maxNumHands:1, modelComplexity:0,
+        minDetectionConfidence:.59, minTrackingConfidence:.57});
+      detector.onResults(onHands);
+      initialized = detector.initialize();
+      await withDeadline(initialized, local && modelPaths.length > 1 ? 21000 : 24000);
+      if (run !== cameraRun) { await detector.close(); return; }
+      tracker = detector;
+      return detector;
+    } catch {
+      if (initialized) void initialized.then(() => detector.close(),() => detector.close()).catch(() => {});
     }
   }
-  const detector = new Hands({locateFile: modelAsset});
-  detector.setOptions({maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: .6, minTrackingConfidence: .6});
-  detector.onResults(receive);
-  let timeout;
-  const initialization = detector.initialize();
-  try {
-    await Promise.race([
-      initialization,
-      new Promise((_, reject) => {
-        timeout = setTimeout(() => reject(new Error('model initialization timeout')), 35000);
-      })
-    ]);
-    hands = detector;
-  } catch (error) {
-    void initialization.then(() => detector.close(), () => detector.close()).catch(() => {});
-    throw error;
-  } finally {
-    clearTimeout(timeout);
-  }
+  throw new Error('手势模型加载失败');
 }
-function cameraError(error) {
-  switch (error?.name) {
-    case 'NotAllowedError':
-    case 'SecurityError':
-      return '浏览器未授予摄像头权限。请在 Chrome 或 Edge 中直接打开网页，并在站点设置里允许摄像头。';
-    case 'NotFoundError':
-      return '没有找到摄像头。请检查设备是否连接，或换一台带摄像头的设备。';
-    case 'NotReadableError':
-    case 'AbortError':
-      return '摄像头无法读取。请关闭正在使用摄像头的视频通话或录制软件，再重试。';
-    default:
-      return '摄像头无法读取。请检查系统和浏览器的摄像头设置。';
-  }
+
+function distance(a,b) {
+  return Math.hypot((a.x-b.x) * (video.videoWidth || 1)/(video.videoHeight || 1),a.y-b.y);
 }
-function distance(a, b) {
-  return Math.hypot((a.x - b.x) * video.videoWidth / video.videoHeight, a.y - b.y);
-}
-function gesture(points) {
-  if (!points) return '';
-  const size = distance(points[0], points[9]);
-  if (!size) return '';
-  const extended = [8,12,16,20].map(tip =>
-    distance(points[tip], points[0]) > distance(points[tip - 2], points[0]) + size * .18);
-  if (distance(points[4], points[8]) < size * .33 && extended.slice(1).every(Boolean)) return 'card';
-  if (extended.every(Boolean) && distance(points[4], points[8]) > size * .48) return 'scatter';
-  if (extended.every(value => !value)) return 'tree';
+
+function classify(points) {
+  const palm = distance(points[0],points[9]);
+  if (palm < .015) return '';
+  const stretch = [8,12,16,20].map(tip => distance(points[tip],points[0]) >
+    distance(points[tip-2],points[0]) + palm*.145);
+  const tipGap = distance(points[4],points[8])/palm;
+  if (tipGap < .32 && (stretch.some(Boolean) ||
+      distance(points[8],points[0]) > palm*1.45)) return 'pinch';
+  if (stretch.filter(Boolean).length >= 3 && tipGap > .48) return 'open';
+  if (stretch.every(value => !value) && distance(points[8],points[0]) < palm*1.45) return 'fist';
   return '';
 }
-function receive(results) {
+
+function onHands(results) {
+  if (!stream) return;
   const points = results.multiHandLandmarks?.[0];
-  const next = gesture(points);
-  if (points) pointer = (.5 - points[9].x) * 2.7;
-  if (!next) latched = '';
-  if (next !== candidate) {
-    candidate = next;
-    candidateTime = performance.now();
+  if (!points) { swipeAnchor = undefined; handState = ''; gestureLatch = ''; return; }
+  const now = performance.now();
+  const state = classify(points);
+  const x = 1-points[9].x;
+  if (!swipeAnchor || now-swipeAnchor.time > 330) swipeAnchor = {x,time:now};
+  const delta = x-swipeAnchor.x;
+  if (state !== 'pinch' && Math.abs(delta) > .145 && now-lastSwipe > 530) {
+    const direction = Math.sign(delta);
+    if (gallery.open) movePhoto(direction);
+    else if (!scattered) sceneView?.rotate(direction*.82);
+    lastSwipe = now;
+    swipeAnchor = {x,time:now};
+    handStateStarted = now;
+  }
+  if (state !== handState) {
+    handState = state;
+    handStateStarted = now;
+    if (!state || state !== gestureLatch) gestureLatch = '';
     return;
   }
-  if (!next || next === latched || performance.now() - candidateTime < 320 || card.open || pendingCard) return;
-  latched = next;
-  if (next === 'card') reveal();
-  else setMode(next);
+  if (!state || state === gestureLatch || now-lastSwipe < 480 ||
+      now-handStateStarted < (state === 'pinch' ? 290 : 440)) return;
+  gestureLatch = state;
+  if (state === 'pinch') {
+    if (gallery.open && wishForm.hidden) setFlipped(!flipped);
+    else if (!gallery.open && photos.length) openGallery(undefined,cameraButton);
+  } else if (!gallery.open) setScattered(state === 'open');
 }
-function stopCamera(message = hint) {
-  cancelAnimationFrame(trackingFrame);
+
+function stopCamera(message = '拖动旋转 · 点击树上的照片') {
+  cameraRun++;
+  cancelAnimationFrame(cameraFrame);
   stream?.getTracks().forEach(track => track.stop());
+  stream = undefined;
   video.srcObject = null;
-  stream = null;
-  candidate = latched = '';
-  pointer = 0;
+  handState = gestureLatch = '';
+  swipeAnchor = undefined;
   cameraButton.disabled = false;
   cameraButton.textContent = '开启手势';
-  cameraButton.setAttribute('aria-pressed', 'false');
-  status.textContent = message;
+  cameraButton.setAttribute('aria-pressed','false');
+  statusMessage(message);
 }
-async function track() {
-  if (!stream) return;
+
+async function runFrame(run) {
+  if (run !== cameraRun || !stream) return;
   try {
-    if (video.readyState >= 2 && !inFlight) {
-      inFlight = hands.send({image: video});
-      await inFlight;
+    if (video.readyState >= 2 && !trackingTask) {
+      trackingTask = tracker.send({image:video}).finally(() => { trackingTask = undefined; });
+      await trackingTask;
     }
+    if (run === cameraRun && stream) cameraFrame = requestAnimationFrame(() => runFrame(run));
   } catch {
-    stopCamera('手势识别暂不可用，可以继续用按钮体验。');
-  } finally {
-    inFlight = null;
+    if (run === cameraRun) {
+      const broken = tracker;
+      tracker = undefined;
+      stopCamera('手势识别中断。可重试，或用拖动和按钮继续。');
+      void broken?.close().catch(() => {});
+    }
   }
-  if (stream) trackingFrame = requestAnimationFrame(track);
 }
-cameraButton.addEventListener('click', async () => {
+
+function cameraError(error) {
+  if (error?.name === 'NotAllowedError' || error?.name === 'SecurityError') {
+    return '摄像头权限未开启。请用浏览器直接打开网页并允许摄像头。';
+  }
+  if (error?.name === 'NotFoundError') return '没有发现摄像头，仍可用鼠标、触摸和键盘。';
+  return '摄像头暂时无法读取，请检查是否被其他应用占用。';
+}
+
+cameraButton.onclick = async () => {
   if (stream) { stopCamera(); return; }
   if (!navigator.mediaDevices?.getUserMedia) {
-    status.textContent = '当前浏览器环境不支持摄像头访问。请在 Chrome 或 Edge 中直接打开网页。';
+    statusMessage('此浏览环境无法访问摄像头。请用 Chrome、Edge 或 Safari 直接打开。');
     return;
   }
+  const run = ++cameraRun;
   cameraButton.disabled = true;
-  status.textContent = '正在请求摄像头权限，请选择允许。';
+  statusMessage('请允许使用摄像头。');
   try {
-    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 640}}, audio: false});
-    video.srcObject = stream;
+    const media = await navigator.mediaDevices.getUserMedia({video:{
+      facingMode:'user', width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:24}
+    },audio:false});
+    if (run !== cameraRun) { media.getTracks().forEach(track => track.stop()); return; }
+    stream = media;
+    video.srcObject = media;
     await video.play();
   } catch (error) {
-    stopCamera(cameraError(error));
+    if (run === cameraRun) stopCamera(cameraError(error));
     return;
   }
-  const currentStream = stream;
-  status.textContent = '摄像头已开启，正在准备手势识别。首次使用需要下载模型。';
+  if (run !== cameraRun) return;
+  cameraButton.disabled = false;
+  cameraButton.textContent = '关闭手势';
+  cameraButton.setAttribute('aria-pressed','true');
+  statusMessage('正在准备手势识别，首次使用需要下载模型。');
   try {
-    await prepareHands();
-    if (stream !== currentStream) return;
-    cameraButton.textContent = '关闭手势';
-    cameraButton.setAttribute('aria-pressed', 'true');
-    status.textContent = hint;
-    trackingFrame = requestAnimationFrame(track);
+    await loadTracker(run);
+    if (run !== cameraRun) return;
+    statusMessage(handHint);
+    cameraFrame = requestAnimationFrame(() => runFrame(run));
   } catch {
-    if (stream === currentStream) {
-      stopCamera('摄像头可用，但手势模型加载失败。请检查网络后重试，或直接用按钮体验。');
-    }
-  } finally {
-    cameraButton.disabled = false;
+    if (run === cameraRun) stopCamera('手势模型暂时无法加载。拖动、翻阅和键盘操作仍可使用。');
   }
-});
+};
 addEventListener('pagehide', () => stopCamera());
-new ResizeObserver(measure).observe(sky);
-measure();
-requestAnimationFrame(draw);
+startScene();
 </script>
 </body>
 </html>
