@@ -25,7 +25,7 @@ header{text-align:center;z-index:1;pointer-events:none;text-shadow:0 3px 20px #0
 .season{margin:0;color:var(--gold);font:11px Georgia,serif;letter-spacing:.38em;text-indent:.38em;text-transform:uppercase}
 h1{margin:.25em 0 .15em;font:400 clamp(42px,6.5vw,76px)/1.12 var(--serif);letter-spacing:.12em;text-indent:.12em}
 .subtitle{margin:.65rem 0 0;color:#bdc5b7;letter-spacing:.09em;font-size:clamp(13px,1.45vw,16px)}
-.viewport{position:relative;min-width:0;outline-offset:-5px!important;touch-action:pan-y;cursor:grab}
+.viewport{position:relative;min-width:0;outline-offset:-5px!important;touch-action:pan-y;cursor:grab;transition:transform .55s cubic-bezier(.24,.75,.2,1)}
 .viewport.dragging{cursor:grabbing}
 .viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hand-preview{z-index:1;position:absolute;right:clamp(10px,4vw,48px);bottom:15px;width:132px;pointer-events:none;text-align:center;font-size:12px;color:#f2d9a9}
@@ -42,18 +42,23 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 #status{margin:0;min-height:1.5em;max-width:37rem;color:var(--muted);font-size:13px;line-height:1.55}
 .gallery{width:min(92vw,501px);max-height:94svh;padding:clamp(16px,4vw,29px);border:1px solid #c6a56f83;border-radius:13px;background:#0b1b14;color:var(--ink);text-align:center;box-shadow:0 22px 100px #000b}
 .gallery::backdrop{background:#010503a8;backdrop-filter:blur(5px)}
+#gallery{width:min(91vw,555px)}
+#gallery::backdrop{background:linear-gradient(90deg,#02070520,#02070596);backdrop-filter:none}
+.photo-view .viewport{transform:translateX(-19vw)}
+@media(min-width:850px){#gallery{width:min(46vw,555px);margin:auto max(3vw,calc((100vw - 1320px)/2 + 52px)) auto auto}}
+@media(max-width:849px){.photo-view .viewport{transform:translateY(-20svh)}#gallery{margin:auto auto 12px;max-height:77svh;background:#0b1b14f2}}
 .gallery[open]{animation:appear .24s both}
 @keyframes appear{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 .gallery-head{display:flex;align-items:center;justify-content:space-between;min-height:39px;margin-bottom:9px}
 .gallery h2{margin:0;color:var(--ink);font:24px var(--serif)}
 .gallery .close{min-height:38px;width:38px;padding:0;font-size:22px;line-height:1}
 .gallery-count{font:13px Georgia,serif;color:var(--gold);min-width:48px;text-align:left}
-.flip-area{perspective:1050px;position:relative;width:min(100%,320px,44svh);margin:auto;aspect-ratio:1/1.11}
+.flip-area{perspective:1050px;position:relative;width:100%;height:clamp(185px,49svh,475px);margin:auto;touch-action:pan-y}
 .flip-card{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .42s cubic-bezier(.24,.75,.25,1)}
 .flip-card.flipped{transform:rotateY(180deg)}
 .face{position:absolute;inset:0;border-radius:4px;backface-visibility:hidden;overflow:hidden;border:1px solid #bf9f67}
-.photo-front{background:#dfceaa;padding:5% 5% 12%;box-shadow:0 12px 18px #0005}
-.photo-front img{width:100%;height:100%;object-fit:cover;display:block;background:#152a22}
+.photo-front{background:#0a1711;padding:8px;box-shadow:0 12px 18px #0005}
+.photo-front img{width:100%;height:100%;object-fit:contain;display:block;background:#0c1a14}
 .letter-back{transform:rotateY(180deg);display:grid;align-content:center;padding:12% 9%;color:#543a25;background:repeating-linear-gradient(0deg,#dbc39a19 0 1px,transparent 1px 5px),radial-gradient(ellipse at center,#f9e9c8,#d9bd8e);box-shadow:inset 0 0 0 7px #ecd8b1,inset 0 0 0 8px #a8874c80}
 .letter-back .season{color:#78542f;font-size:10px}
 .letter-back h3{font:400 clamp(21px,4vw,32px) var(--serif);margin:.45em 0}
@@ -82,6 +87,7 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 .room-status{margin:0;color:var(--gold);font-size:13px}
 .room-link{width:100%;font:14px system-ui,sans-serif;padding:11px;border:1px solid var(--line);border-radius:7px;background:#07150f;color:var(--ink);margin:12px 0}
 .room-note{color:var(--muted);line-height:1.7;text-align:left}
+.room-check{display:inline-block;margin-top:8px;color:var(--gold);font-size:14px;text-underline-offset:3px}
 .gallery #make-tree-gif{color:#261c10;background:#dfc28b;border-color:#dfc28b}
 .gallery #make-tree-gif:hover:not(:disabled){color:#261c10;background:#f4d8a3;border-color:#f4d8a3}
 .edit-form{margin:10px auto 0;text-align:left}
@@ -160,6 +166,7 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
     <button type="button" id="prev">上一张</button>
     <button type="button" id="flip" aria-pressed="false">翻看祝福</button>
     <button type="button" id="next">下一张</button>
+    <button type="button" id="photo-music" aria-pressed="true">翻页音乐</button>
   </div>
   <div class="gallery-edit">
     <button type="button" id="add-in-gallery">添加照片（可多选）</button>
@@ -223,6 +230,7 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
     <button type="button" id="copy-room" hidden>复制共创链接</button>
   </div>
   <p class="gallery-message" id="room-message" role="status"></p>
+  <a class="room-check" id="room-check" href="https://winter-starlight-rooms.spiffy-charm-0074.chatgpt.site/health" target="_blank" rel="noopener noreferrer" hidden>检查共创连接</a>
 </dialog>
 <script>
 'use strict';
@@ -247,6 +255,9 @@ let replaceId;
 let importing = false;
 let flipped = false;
 let opener = browseButton;
+let photoSoundOn=true, photoAudio;
+let photoSwipe;
+let lastTouchFlip=-Infinity;
 const decorations = [];
 const ornamentLabels = {bell:'金铃',bauble:'红球',snow:'雪花',candy:'拐杖糖',gift:'礼物',
   bow:'丝带结',wreath:'松枝花环',star:'金星',mitten:'红手套',ginger:'姜饼人'};
@@ -474,6 +485,39 @@ function setFlipped(value) {
   byId('flip').textContent = flipped ? '翻回照片' : '翻看祝福';
 }
 
+function unlockPhotoSound() {
+  if (!photoSoundOn) return;
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  if (!Audio) return;
+  try {
+    photoAudio??=new Audio();
+    if(photoAudio.state==='suspended')void photoAudio.resume().catch(()=>{});
+  } catch { /* Browsing remains available without audio. */ }
+}
+
+function playPhotoMusic(direction) {
+  if (!photoSoundOn || photoAudio?.state!=='running') return;
+  const start=photoAudio.currentTime+.018;
+  const tones=direction>0?[523.25,659.25,783.99,987.77]:[783.99,659.25,587.33,523.25];
+  tones.forEach((pitch,index)=>{
+    const when=start+index*.12;
+    const note=photoAudio.createOscillator();
+    const gain=photoAudio.createGain();
+    note.type='sine';
+    note.frequency.value=pitch;
+    gain.gain.setValueAtTime(.0001,when);
+    gain.gain.exponentialRampToValueAtTime(index===0?.027:.019,when+.024);
+    gain.gain.exponentialRampToValueAtTime(.0001,when+.62);
+    note.connect(gain).connect(photoAudio.destination);
+    note.start(when);note.stop(when+.64);
+  });
+}
+byId('photo-music').onclick=event=>{
+  photoSoundOn=!photoSoundOn;
+  event.currentTarget.setAttribute('aria-pressed',String(photoSoundOn));
+  if(photoSoundOn)unlockPhotoSound();
+};
+
 function renderGallery(direction = 0) {
   const photo = currentPhoto();
   const image = byId('focus-image');
@@ -488,8 +532,8 @@ function renderGallery(direction = 0) {
     image.alt = photo.label;
     byId('wish').textContent = photo.wish;
     if (direction && !reduced.matches) {
-      image.animate([{opacity:.25, transform:'translateX(' + direction * 13 + 'px)'},{opacity:1, transform:'none'}],
-        {duration:280, easing:'ease-out'});
+      image.animate([{opacity:.22, transform:'translateX(' + direction * 43 + 'px)'},{opacity:1, transform:'none'}],
+        {duration:330, easing:'cubic-bezier(.2,.72,.21,1)'});
     }
   } else {
     image.removeAttribute('src');
@@ -503,15 +547,20 @@ function openGallery(photoId = currentPhoto()?.id, trigger = browseButton) {
   if (index >= 0) selected = index;
   renderGallery();
   if (!gallery.open) {
+    unlockPhotoSound();
     opener = trigger;
+    document.body.classList.add('photo-view');
     gallery.showModal();
   }
 }
 
 function movePhoto(direction) {
-  if (photos.length < 2 || !wishForm.hidden) return;
+  if (photos.length < 2 || !wishForm.hidden) return false;
+  unlockPhotoSound();
   selected = (selected + direction + photos.length) % photos.length;
   renderGallery(direction);
+  playPhotoMusic(direction);
+  return true;
 }
 
 function setScattered(value) {
@@ -803,7 +852,11 @@ byId('upload').onclick = byId('add-in-gallery').onclick = () => {
 browseButton.onclick = () => openGallery();
 scatterButton.onclick = () => setScattered(!scattered);
 byId('close-gallery').onclick = () => gallery.close();
-gallery.addEventListener('close', () => { wishForm.hidden = true; opener.focus(); });
+gallery.addEventListener('close', () => {
+  document.body.classList.remove('photo-view');
+  wishForm.hidden = true;
+  opener.focus();
+});
 gallery.addEventListener('click', event => {
   if (event.target !== gallery) return;
   const bounds = gallery.getBoundingClientRect();
@@ -814,8 +867,22 @@ byId('prev').onclick = () => movePhoto(-1);
 byId('next').onclick = () => movePhoto(1);
 byId('flip').onclick = () => setFlipped(!flipped);
 byId('flip-area').onclick = event => {
+  if (performance.now()-lastTouchFlip<250) return;
   if (!window.getSelection()?.toString() && !event.target.closest('#wish')) setFlipped(!flipped);
 };
+byId('flip-area').addEventListener('pointerdown',event=>{
+  if (event.pointerType!=='touch')return;
+  photoSwipe={id:event.pointerId,x:event.clientX,y:event.clientY};
+});
+byId('flip-area').addEventListener('pointerup',event=>{
+  if(photoSwipe?.id!==event.pointerId)return;
+  const dx=event.clientX-photoSwipe.x,dy=event.clientY-photoSwipe.y;
+  photoSwipe=undefined;
+  if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.4 && movePhoto(dx<0?1:-1)){
+    lastTouchFlip=performance.now();
+  }
+});
+byId('flip-area').addEventListener('pointercancel',()=>{photoSwipe=undefined;});
 byId('replace').onclick = () => {
   if (!currentPhoto() || importing) return;
   replaceId = currentPhoto().id;
@@ -1616,7 +1683,7 @@ const cameraButton = byId('camera');
 const handPreview = byId('hand-preview');
 const handFeedback = byId('hand-feedback');
 const galleryHand = byId('gallery-hand');
-const handHint = '比 OK 打开照片，张手散开，握拳聚拢。看照片时张开手掌横挥翻面。';
+const handHint = '张手散成星河，比 OK 打开大图。看照片时张开手掌左右挥动切换。';
 let stream, tracker, cameraRun = 0, cameraFrame;
 let handState, handStateStarted, sameGestureFrames, gestureLatch, swipeAnchor;
 let lastSwipe = -Infinity, lastHand = -Infinity, mediaTime = -1;
@@ -1737,8 +1804,8 @@ function onHands(results) {
     const delta = x-swipeAnchor.x;
     if (Math.abs(delta) > .125 && Math.abs(delta) > Math.abs(y-swipeAnchor.y)*1.55 && now-lastSwipe > 355) {
       if (context === 'photo') {
-        setFlipped(!flipped);
-        galleryHand.textContent = flipped ? '已翻到祝福 · 再挥一次翻回照片' : '已翻回照片 · 再挥一次翻看祝福';
+        const advanced=movePhoto(delta<0?1:-1);
+        galleryHand.textContent=advanced ? '已切换 · 张开手掌可继续左右滑动' : '目前只有一张照片，可以再添加几张。';
       } else {
         sceneView?.rotate(Math.sign(delta)*.82);
         handMessage(delta > 0 ? '已向右转动' : '已向左转动');
@@ -1778,7 +1845,7 @@ function onHands(results) {
       pinchArmed = false;
       handMessage('OK · 打开照片');
       openGallery(undefined,cameraButton);
-      galleryHand.textContent = '张开手掌，向左或向右横挥一下，翻看祝福。';
+      galleryHand.textContent = '松开 OK，张开手掌向左滑看下一张，向右滑看上一张。';
     }
   } else if ((state === 'open') !== scattered) {
     setScattered(state === 'open');
@@ -1842,6 +1909,7 @@ function cameraError(error) {
 
 cameraButton.onclick = async () => {
   if (stream) { stopCamera(); return; }
+  unlockPhotoSound();
   if (!navigator.mediaDevices?.getUserMedia) {
     statusMessage('此浏览环境无法访问摄像头。请用 Chrome、Edge 或 Safari 直接打开。');
     return;
@@ -1876,7 +1944,7 @@ cameraButton.onclick = async () => {
     statusMessage(handHint);
     handMessage('把手放进画面');
     galleryHand.hidden = false;
-    galleryHand.textContent = '张开手掌，向左或向右横挥一下，就能翻面。';
+    galleryHand.textContent = '张开手掌向左滑看下一张，向右滑看上一张。';
     queueCameraFrame(run);
   } catch {
     if (run === cameraRun) stopCamera('手势模型暂时无法加载。拖动、翻阅和键盘操作仍可使用。');
@@ -1892,6 +1960,7 @@ const roomStatus=byId('room-state');
 const roomLink=byId('room-link');
 const createRoomButton=byId('create-room');
 const copyRoomButton=byId('copy-room');
+const roomCheck=byId('room-check');
 let room, roomTimer;
 
 function ornamentPut(item) {
@@ -1918,20 +1987,35 @@ function makeBatches(operations) {
   if (ops.length) batches.push({batch:crypto.randomUUID(),ops});
   return batches;
 }
-function roomRequest(id,options={},path='') {
-  return fetch(roomApi+id+path,{...options,cache:'no-store',credentials:'omit',
-    signal:AbortSignal.timeout(18000)}).then(async response=>{
-    if (!response.ok) {
-      const body=await response.json().catch(()=>null);
-      const error=new Error(body?.error||'无法连接共创房间。');
-      error.status=response.status;
-      throw error;
+async function roomRequest(id,options={},path='') {
+  let response;
+  for (let attempt=0;attempt<2;attempt++) {
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),attempt?12000:8500);
+    try {
+      response=await fetch(roomApi+id+path,{...options,cache:'no-store',credentials:'omit',signal:controller.signal});
+      break;
+    } catch {
+      if (attempt) {
+        const error=new Error('当前浏览器连不上共创服务。可点「检查共创连接」。');
+        error.connection=true;
+        throw error;
+      }
+      await new Promise(resolve=>setTimeout(resolve,380));
+    } finally {
+      clearTimeout(timer);
     }
-    return response;
-  });
+  }
+  if (!response.ok) {
+    const body=await response.json().catch(()=>null);
+    const error=new Error(body?.error||'无法连接共创房间。');
+    error.status=response.status;
+    throw error;
+  }
+  return response;
 }
 function writeBatch(id,batch) {
-  return roomRequest(id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(batch)});
+  return roomRequest(id,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(batch)});
 }
 function setRoomStatus(message) {
   roomStatus.hidden=!message;
@@ -2008,6 +2092,7 @@ function updateRoomDialog() {
   roomLink.hidden=copyRoomButton.hidden=!room?.ready;
   createRoomButton.hidden=!!room;
   roomLink.value=room?.ready?roomUrl(room.id):'';
+  roomCheck.hidden=!room?.connectionError && !roomCheck.dataset.failure;
 }
 async function syncRoom() {
   if (!room || room.busy || room.stopped) return;
@@ -2025,14 +2110,17 @@ async function syncRoom() {
       if (response.status!==204) await applySharedTree(await response.json(),session);
     }
     setRoomStatus(session.ready?'共创房间 · 已同步':'共创房间 · 正在加入…');
+    session.connectionError=false;
     if(roomDialog.open)updateRoomDialog();
   } catch (error) {
     failed=true;
+    session.connectionError=!!error.connection;
+    if (roomDialog.open) updateRoomDialog();
     if(error.status===404 && !session.ready) {
       session.stopped=true;
       holdInitialControls(false);
       setRoomStatus('共创链接不存在，请向朋友索取新链接。');
-    } else setRoomStatus(session.pending.length?'共创暂未同步，正在重试…':'共创连接暂时中断，正在重试…');
+    } else setRoomStatus(session.pending.length?'共创暂未同步，正在重试…':'共创连接暂时中断，可点「邀请一起装饰」检查连接。');
   } finally {
     session.busy=false;
     if (session===room && !session.stopped) {
@@ -2053,12 +2141,19 @@ createRoomButton.onclick=async()=>{
   if (importing) { roomMessage.textContent='请等这批照片读完。';return; }
   createRoomButton.disabled=true;
   byId('close-room-dialog').disabled=true;
+  delete roomCheck.dataset.failure;
+  roomCheck.hidden=true;
   roomMessage.textContent='正在创建房间并保存树上的照片…';
   const id=crypto.randomUUID();
   try {
     const ops=[...photos.map(photoPut),...decorations.map(ornamentPut)];
-    await roomRequest(id,{method:'PUT',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({angle:sceneView?.currentAngle()||0})});
+    const body=JSON.stringify({angle:sceneView?.currentAngle()||0});
+    try {
+      await roomRequest(id,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body},'?create=1');
+    } catch(error) {
+      if(error.status!==404)throw error;
+      await roomRequest(id,{method:'PUT',headers:{'Content-Type':'application/json'},body});
+    }
     for(const batch of makeBatches(ops)) await writeBatch(id,batch);
     room={id,revision:-1,pending:[],ready:true,busy:false};
     history.replaceState(null,'','#room='+id);
@@ -2066,7 +2161,8 @@ createRoomButton.onclick=async()=>{
     roomMessage.textContent='房间已创建。把链接发给朋友，就能一起装饰。';
     void syncRoom();
   } catch (error) {
-    roomMessage.textContent=error.message+' 请重试。';
+    roomMessage.textContent=error.message;
+    if(error.connection){roomCheck.dataset.failure='true';roomCheck.hidden=false;}
   } finally {createRoomButton.disabled=byId('close-room-dialog').disabled=false;}
 };
 copyRoomButton.onclick=async()=>{
