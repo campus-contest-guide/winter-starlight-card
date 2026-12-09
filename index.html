@@ -78,6 +78,8 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 .card-editor .edit-actions{justify-content:center}
 .card-editor .edit-form{max-width:370px}
 .tree-export-image{display:block;width:auto;max-width:100%;height:min(57svh,510px);margin:0 auto 14px;border:1px solid #b796625c;object-fit:contain}
+.gallery #make-tree-gif{color:#261c10;background:#dfc28b;border-color:#dfc28b}
+.gallery #make-tree-gif:hover:not(:disabled){color:#261c10;background:#f4d8a3;border-color:#f4d8a3}
 .edit-form{margin:10px auto 0;text-align:left}
 .edit-form label{display:block;margin-bottom:6px;color:var(--gold);font-size:14px}
 .edit-form textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:74px;padding:10px;border:1px solid var(--line);border-radius:7px;background:#06120d;color:var(--ink)}
@@ -196,8 +198,9 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
   </div>
   <img class="tree-export-image" id="tree-export-image" alt="装饰好的圣诞树图片">
   <div class="buttons">
+    <button type="button" id="make-tree-gif">生成 GIF 动图</button>
     <button type="button" id="share-tree" hidden>存到相册或分享</button>
-    <button type="button" id="download-tree">下载图片</button>
+    <button type="button" id="download-tree">下载 PNG</button>
   </div>
   <p class="gallery-message" id="tree-export-message" role="status"></p>
 </dialog>
@@ -336,23 +339,32 @@ function galleryMessage(message) { byId('gallery-message').textContent = message
 
 const saveTreeButton = byId('save-tree');
 const shareTreeButton = byId('share-tree');
+const makeTreeGifButton = byId('make-tree-gif');
+const downloadTreeButton = byId('download-tree');
 const treeImage = byId('tree-export-image');
 const treeExportMessage = byId('tree-export-message');
 let treeImageFile, treeImageUrl;
+let treeGifJob = 0;
+let gifTools;
+function showTreeFile(file) {
+  if (treeImageUrl) URL.revokeObjectURL(treeImageUrl);
+  treeImageFile=file;
+  treeImageUrl=URL.createObjectURL(file);
+  treeImage.src=treeImageUrl;
+  const animated=file.type==='image/gif';
+  downloadTreeButton.textContent=animated?'下载 GIF':'下载 PNG';
+  makeTreeGifButton.hidden=animated;
+  shareTreeButton.hidden=!navigator.canShare?.({files:[file]});
+}
 saveTreeButton.onclick = async () => {
   if (!sceneView) { statusMessage('请等 3D 圣诞树加载后再保存。'); return; }
   saveTreeButton.disabled = true;
   try {
-    const canvas = sceneView.captureTree();
+    const canvas = sceneView.treeCapture(1080,1440)();
     const blob = await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     if (!blob) throw new Error('Image export failed');
-    treeImageFile = new File([blob],'我的圣诞树.png',{type:'image/png'});
-    treeImageUrl = URL.createObjectURL(treeImageFile);
-    treeImage.src = treeImageUrl;
-    shareTreeButton.hidden = !navigator.canShare?.({files:[treeImageFile]});
-    treeExportMessage.textContent = shareTreeButton.hidden
-      ? '手机下载后可从下载文件保存到相册。'
-      : '在系统菜单里选择「存储图像」或「保存到相册」。';
+    showTreeFile(new File([blob],'我的圣诞树.png',{type:'image/png'}));
+    treeExportMessage.textContent='可以生成循环转动的动图，也可以保存这一帧。';
     treeExport.showModal();
   } catch {
     statusMessage('树图暂时无法导出，请重试。');
@@ -360,12 +372,14 @@ saveTreeButton.onclick = async () => {
 };
 byId('close-tree-export').onclick = () => treeExport.close();
 treeExport.addEventListener('close',()=>{
+  treeGifJob++;
+  makeTreeGifButton.disabled=shareTreeButton.disabled=downloadTreeButton.disabled=false;
   treeImage.removeAttribute('src');
   if (treeImageUrl) URL.revokeObjectURL(treeImageUrl);
   treeImageUrl = treeImageFile = undefined;
   saveTreeButton.focus();
 });
-byId('download-tree').onclick = () => {
+downloadTreeButton.onclick = () => {
   if (!treeImageFile) return;
   const link = document.createElement('a');
   const downloadUrl = URL.createObjectURL(treeImageFile);
@@ -375,7 +389,53 @@ byId('download-tree').onclick = () => {
   link.click();
   link.remove();
   setTimeout(()=>URL.revokeObjectURL(downloadUrl),60000);
-  treeExportMessage.textContent='图片已生成，请查看下载。';
+  treeExportMessage.textContent=treeImageFile.type==='image/gif'?'GIF 已下载，可从文件打开查看动效。':'图片已生成，请查看下载。';
+};
+async function loadGifTools() {
+  if (!gifTools) {
+    const library='gifenc@1.0.3/dist/gifenc.esm.js';
+    gifTools=await withDeadline(import('https://cdn.jsdelivr.net/npm/'+library),6500)
+      .catch(()=>withDeadline(import('https://unpkg.com/'+library),6500));
+  }
+  return gifTools;
+}
+
+makeTreeGifButton.onclick=async()=>{
+  const job=++treeGifJob;
+  makeTreeGifButton.disabled=true;
+  shareTreeButton.disabled=downloadTreeButton.disabled=true;
+  treeExportMessage.textContent='正在准备动图…';
+  try {
+    const {GIFEncoder,quantize,applyPalette}=await loadGifTools();
+    if (job!==treeGifJob) return;
+    const width=540,height=720,frameCount=48;
+    const renderFrame=sceneView.treeCapture(width,height);
+    const sample=document.createElement('canvas');
+    sample.width=width/3;
+    sample.height=height/3*4;
+    const sampler=sample.getContext('2d',{willReadFrequently:true});
+    for(let i=0;i<4;i++) sampler.drawImage(renderFrame(i/4),0,i*height/3,width/3,height/3);
+    const palette=quantize(sampler.getImageData(0,0,sample.width,sample.height).data,256);
+    const gif=GIFEncoder();
+    for(let i=0;i<frameCount;i++){
+      if (job!==treeGifJob) return;
+      const rendered=renderFrame(i/frameCount);
+      const rgba=rendered.getContext('2d').getImageData(0,0,width,height).data;
+      gif.writeFrame(applyPalette(rgba,palette),width,height,i===0
+        ? {palette,delay:90,repeat:0} : {delay:90});
+      if (i%2===0) {
+        treeExportMessage.textContent='生成动图中 '+Math.round(100*(i+1)/frameCount)+'%';
+        await new Promise(resolve=>setTimeout(resolve,0));
+      }
+    }
+    gif.finish();
+    showTreeFile(new File([gif.bytes()],'我的圣诞树.gif',{type:'image/gif'}));
+    treeExportMessage.textContent='动图已生成。想保留循环效果，可以直接下载 GIF 原文件。';
+  } catch {
+    if(job===treeGifJob)treeExportMessage.textContent='动图暂时无法生成，可重试或先保存 PNG。';
+  } finally {
+    if(job===treeGifJob)makeTreeGifButton.disabled=shareTreeButton.disabled=downloadTreeButton.disabled=false;
+  }
 };
 shareTreeButton.onclick = async () => {
   if (!treeImageFile) return;
@@ -1341,72 +1401,77 @@ function makeScene(T) {
     if (!reduced.matches && !document.hidden) wake();
   }
 
-  function drawTree(spread,view) {
-    tree.rotation.y = orbitAngle;
+  function drawTree(spread,view,angle=orbitAngle,time=elapsed) {
+    tree.rotation.y = angle;
     for (const uniforms of mats) {
-      uniforms.time.value = elapsed;
+      uniforms.time.value = time;
       uniforms.dispersed.value = spread;
     }
-    star.material.opacity = (1-spread) * (.92 + .08*Math.sin(elapsed*1.4));
+    star.material.opacity = (1-spread) * (.92 + .08*Math.sin(time*1.4));
     for (const mesh of photosGroup.children) {
       const {a,fraction} = mesh.userData;
       mesh.visible = spread < .42;
-      mesh.position.y = ground + fraction*treeHeight + Math.sin(elapsed*1.67 + a)*.044;
-      mesh.rotation.y = -orbitAngle + Math.sin(a - orbitAngle)*.22;
-      mesh.rotation.z = Math.sin(a + elapsed*1.18)*.12;
+      mesh.position.y = ground + fraction*treeHeight + Math.sin(time*1.67 + a)*.044;
+      mesh.rotation.y = -angle + Math.sin(a - angle)*.22;
+      mesh.rotation.z = Math.sin(a + time*1.18)*.12;
       mesh.material.opacity = Math.max(0,1-spread*2.5);
     }
     for (const sprite of decorGroup.children) {
       sprite.visible=spread<.48;
-      sprite.position.y=sprite.userData.y + Math.sin(elapsed*1.63+sprite.userData.phase)*.047;
-      sprite.material.rotation=Math.sin(elapsed*1.04+sprite.userData.phase)*.15;
+      sprite.position.y=sprite.userData.y + Math.sin(time*1.63+sprite.userData.phase)*.047;
+      sprite.material.rotation=Math.sin(time*1.04+sprite.userData.phase)*.15;
       sprite.material.opacity=Math.max(0,1-spread*2.1);
     }
     renderer.render(scene,view);
   }
 
-  function captureTree() {
+  function treeCapture(width,height) {
     if (renderer.getContext().isContextLost()) throw new Error('WebGL unavailable');
     const canvas = document.createElement('canvas');
-    canvas.width = 1080;
-    canvas.height = 1440;
-    const ctx = canvas.getContext('2d',{alpha:false});
-    const background=ctx.createRadialGradient(540,710,0,540,710,760);
-    background.addColorStop(0,'#18372a');
-    background.addColorStop(.63,'#06130f');
-    background.addColorStop(1,'#020705');
-    ctx.fillStyle=background;
-    ctx.fillRect(0,0,1080,1440);
-    const pictureHeight=1190;
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d',{alpha:false,willReadFrequently:width<1000});
+    const unit=width/1080;
+    const pictureHeight=Math.round(height*.935);
+    const pictureTop=Math.round(height*.038);
     const exportCamera=camera.clone();
-    exportCamera.aspect=1080/pictureHeight;
-    exportCamera.position.set(0,.24,12);
-    exportCamera.lookAt(0,-.035,0);
+    exportCamera.aspect=width/pictureHeight;
+    exportCamera.position.set(0,.24,10.75);
+    exportCamera.lookAt(0,-.10,0);
     exportCamera.updateProjectionMatrix();
-    try {
-      renderer.setPixelRatio(1);
-      renderer.setSize(1080,pictureHeight,false);
-      for (const uniforms of mats) uniforms.density.value=2.1;
-      drawTree(0,exportCamera);
-      ctx.drawImage(renderer.domElement,0,176);
-    } finally {
-      sizeCanvas();
-      drawTree(blend,camera);
-    }
-    ctx.strokeStyle='#b999656e';
-    ctx.lineWidth=1.4;
-    ctx.strokeRect(34,34,1012,1372);
-    ctx.textAlign='center';
-    ctx.textBaseline='middle';
-    ctx.font='29px Georgia,serif';
-    ctx.fillStyle='#dabb84';
-    for (const x of [34,1046]) for (const y of [34,1406]) ctx.fillText('✦',x,y);
-    ctx.font='21px Georgia,serif';
-    ctx.fillText('M E R R Y   C H R I S T M A S',540,112);
-    ctx.fillStyle='#f6e9cd';
-    ctx.font='67px '+cardSerif;
-    ctx.fillText('我 的 圣 诞 树',540,188);
-    return canvas;
+    const background=ctx.createRadialGradient(width/2,height*.53,0,width/2,height*.53,width*.70);
+    background.addColorStop(0,'#26473a');
+    background.addColorStop(.50,'#132a22');
+    background.addColorStop(1,'#04100d');
+    const startAngle=orbitAngle;
+    const startTime=elapsed;
+    return (phase=0)=>{
+      ctx.fillStyle=background;
+      ctx.fillRect(0,0,width,height);
+      const wave=Math.sin(phase*tau);
+      try {
+        renderer.setPixelRatio(1);
+        renderer.setSize(width,pictureHeight,false);
+        for (const uniforms of mats) uniforms.density.value=2.55*unit;
+        drawTree(0,exportCamera,startAngle+.76*wave,startTime+1.55*wave);
+        ctx.drawImage(renderer.domElement,0,pictureTop);
+      } finally {
+        sizeCanvas();
+        drawTree(blend,camera);
+      }
+      const margin=27*unit;
+      ctx.strokeStyle='#c9a6708c';
+      ctx.lineWidth=Math.max(.8,1.4*unit);
+      ctx.strokeRect(margin,margin,width-margin*2,height-margin*2);
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      ctx.font=24*unit+'px Georgia,serif';
+      ctx.fillStyle='#e5c58c';
+      for (const x of [margin,width-margin]) for (const y of [margin,height-margin]) ctx.fillText('✦',x,y);
+      ctx.font=21*unit+'px Georgia,serif';
+      ctx.fillText('M E R R Y   C H R I S T M A S',width/2,63*unit);
+      return canvas;
+    };
   }
 
   function wake() { if (!frame && !document.hidden) frame = requestAnimationFrame(render); }
@@ -1486,7 +1551,7 @@ function makeScene(T) {
   sizeCanvas();
   updatePhotos();
   updateDecorations();
-  return {rotate,updatePhotos,updateDecorations,treeLocation,wake,captureTree,
+  return {rotate,updatePhotos,updateDecorations,treeLocation,wake,treeCapture,
     keyboardLocation:()=>({angle:orbitAngle+Math.PI/2 + Math.sin(decorations.length*2.4)*.9,
       fraction:.18 + ((decorations.length*.381966+.35)%1)*.65}),
     setTracking(active){cameraActive=active;sizeCanvas();}};
