@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#081916">
+<meta name="description" content="一棵由星光组成的圣诞树，藏着送给你的冬日祝福。">
+<title>冬夜来信 · 粒子圣诞贺卡</title>
+<style>
+:root{color-scheme:dark;--ink:#fff4d8;--soft:#c0c9b8;--gold:#eed49b;--line:#e6d4a54a}
+*{box-sizing:border-box}
+body{margin:0;background:#081916;color:var(--ink);font:16px system-ui,"Microsoft YaHei",sans-serif}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #fff4d8;outline-offset:5px}
+.stage{position:relative;isolation:isolate;min-height:100svh;display:grid;grid-template-rows:auto 1fr auto;padding:clamp(18px,4vw,52px);overflow:hidden;background:radial-gradient(ellipse at 50% 50%,#153a2d 0%,#0b201a 49%,#05110f 100%)}
+#sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.frame{position:absolute;inset:14px;border:1px solid #e6d4a526;pointer-events:none}
+.frame:before,.frame:after{content:"✦";position:absolute;top:-10px;color:#d8bb7b;font-size:14px;background:#081916;padding-inline:5px}
+.frame:before{left:-10px}.frame:after{right:-10px}
+header{text-align:center}
+.season{margin:0;color:var(--gold);font:13px Georgia,serif;letter-spacing:.32em;text-transform:uppercase}
+h1{margin:.22em 0 .12em;font:400 clamp(36px,6vw,68px)/1.2 "Noto Serif SC","Songti SC",SimSun,serif;letter-spacing:.13em;text-indent:.13em}
+header p:last-child{margin:.5rem 0 0;color:var(--soft)}
+.scene{min-height:340px}
+.controls{text-align:center;display:grid;justify-items:center;gap:12px}
+.buttons{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.buttons button,.back{min-height:44px;border:1px solid var(--line);border-radius:30px;background:#10251de0;color:var(--ink);padding:.55em 1.1em;font-size:14px;transition:background .18s,color .18s}
+.buttons button:hover,.back:hover{background:#284738}
+.buttons .primary{background:var(--gold);color:#251e10;border-color:transparent;font-weight:650}
+.buttons .primary:hover{background:#ffe9b6}
+button:disabled{opacity:.64;cursor:wait}
+#status{min-height:1.4em;color:var(--soft);font-size:13px;margin:0;max-width:26rem}
+dialog{width:min(86vw,480px);max-height:85svh;overflow:auto;border:1px solid #c9a767;border-radius:7px;background:#112b22;color:var(--ink);text-align:center;padding:clamp(25px,6vw,56px);box-shadow:0 0 75px #e0ac4633,0 20px 90px #0009}
+dialog::backdrop{background:#05110f8c;backdrop-filter:blur(2px)}
+dialog[open]{animation:arrive .52s both}
+@keyframes arrive{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+.ornament{font-size:34px;color:var(--gold);margin-bottom:14px}
+dialog h2{font:400 clamp(29px,6vw,44px)/1.25 "Songti SC",SimSun,serif;letter-spacing:.08em;margin:.45em 0 .55em}
+.wish{font-size:16px;line-height:2;color:#f8e8c8;margin-bottom:26px}
+.gesture-help{margin:0;color:var(--soft);font-size:13px}
+@media(max-width:500px){.stage{padding:32px 24px 27px}.scene{min-height:320px}.buttons{max-width:310px}.buttons button{padding-inline:.85em}.frame{inset:9px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="stage">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="frame" aria-hidden="true"></div>
+  <header>
+    <p class="season">Merry Christmas</p>
+    <h1>冬夜来信</h1>
+    <p>星光落在树上，祝福藏在这里。</p>
+  </header>
+  <div class="scene" aria-hidden="true"></div>
+  <footer class="controls">
+    <div class="buttons">
+      <button class="primary" id="open">拆开祝福</button>
+      <button id="scatter">散成星光</button>
+      <button id="camera" aria-pressed="false">开启手势</button>
+    </div>
+    <p id="status" role="status">手势玩法：握拳聚拢 · 张手散开 · OK 拆信</p>
+  </footer>
+</main>
+<dialog id="card" aria-labelledby="greeting">
+  <div class="ornament" aria-hidden="true">✦</div>
+  <p class="season">A Christmas Wish</p>
+  <h2 id="greeting">圣诞快乐</h2>
+  <p class="wish">愿你一切顺利，所愿皆成。<br>平安常伴，好运常来。<br>往后的日子，常有欢喜，也常有惊喜。</p>
+  <form method="dialog"><button class="back" autofocus>回到树下</button></form>
+</dialog>
+<video id="video" hidden muted playsinline></video>
+<script>
+'use strict';
+const sky = document.querySelector('#sky');
+const ctx = sky.getContext('2d');
+const scene = document.querySelector('.scene');
+const card = document.querySelector('#card');
+const openButton = document.querySelector('#open');
+const scatterButton = document.querySelector('#scatter');
+const cameraButton = document.querySelector('#camera');
+const status = document.querySelector('#status');
+const video = document.querySelector('#video');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const hint = status.textContent;
+const tau = 2 * Math.PI;
+const palette = ['#72d7a2','#3b9f78','#a2e3af','#f4ca71','#ffeeb1','#ed8977'];
+let width, height, centerX, centerY, scale;
+let mode = 'tree', spread = 0, turn = 0, pointer = 0;
+let stream, hands, trackingFrame, candidate, candidateTime, latched, inFlight;
+let pendingCard;
+
+const tree = Array.from({length: 3300}, (_, i) => {
+  const layer = i % 6;
+  const fraction = Math.random();
+  const y = -.9 + layer * .23 + fraction * .34;
+  const radius = (.085 + layer * .071) * (.28 + fraction * .72) * Math.sqrt(Math.random());
+  return { y, radius, angle: Math.random() * tau, dot: .45 + Math.random() ** 3 * 1.7,
+    color: Math.random() < .9 ? i % 3 : 3 + i % 3, phase: Math.random() * tau,
+    dx: (Math.random() - .5) * 2.5, dy: (Math.random() - .5) * 2.15 };
+});
+for (let i = 0; i < 480; i++) {
+  const ratio = i / 479;
+  tree.push({ y: -.85 + ratio * 1.45, radius: .045 + ratio * .42,
+    angle: ratio * tau * 5.4, color: 3 + i % 2, phase: i,
+    dot: 1 + Math.random() * 1.1, dx: (Math.random() - .5) * 2.6, dy: (Math.random() - .5) * 2.1 });
+}
+for (let i = 0; i < 130; i++) {
+  tree.push({ y: .58 + Math.random() * .18, radius: .075 * Math.sqrt(Math.random()),
+    angle: Math.random() * tau, color: 3, phase: i,
+    dot: .6 + Math.random(), dx: (Math.random() - .5) * 2.4, dy: Math.random() - .3 });
+}
+const snow = Array.from({length: 135}, () => ({
+  x: Math.random(), y: Math.random(), size: .35 + Math.random() ** 3 * 2,
+  speed: .003 + Math.random() * .012, phase: Math.random() * tau
+}));
+
+function measure() {
+  const bounds = sky.getBoundingClientRect();
+  const space = scene.getBoundingClientRect();
+  const density = Math.min(devicePixelRatio || 1, 2);
+  width = bounds.width;
+  height = bounds.height;
+  sky.width = Math.round(width * density);
+  sky.height = Math.round(height * density);
+  ctx.setTransform(density, 0, 0, density, 0, 0);
+  centerX = width / 2;
+  centerY = space.top - bounds.top + space.height * .54;
+  scale = Math.min(space.height * .48, width * .83);
+}
+
+function star(x, y, size, alpha) {
+  ctx.globalAlpha = alpha;
+  const halo = ctx.createRadialGradient(x, y, 0, x, y, size * 3);
+  halo.addColorStop(0, '#ffd77575');
+  halo.addColorStop(1, '#ffd77500');
+  ctx.fillStyle = halo;
+  ctx.fillRect(x - size * 3, y - size * 3, size * 6, size * 6);
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const angle = i * Math.PI / 5 - Math.PI / 2;
+    const radius = i % 2 ? size * .35 : size;
+    ctx.lineTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#fff0bb';
+  ctx.fill();
+}
+
+function draw(now) {
+  const time = reduced.matches ? 0 : now / 1000;
+  const target = mode === 'tree' ? 0 : mode === 'scatter' ? .62 : 1;
+  spread = reduced.matches ? target : spread + (target - spread) * .055;
+  turn += (pointer - turn) * .045;
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = '#f8dfae';
+  for (const flake of snow) {
+    ctx.globalAlpha = .25 + .17 * Math.sin(time + flake.phase);
+    const x = flake.x * width + Math.sin(time * .45 + flake.phase) * 18;
+    const y = (flake.y + time * flake.speed) % 1 * height;
+    ctx.beginPath();
+    ctx.arc(x, y, flake.size, 0, tau);
+    ctx.fill();
+  }
+  const angle = time * .29 + turn;
+  const fade = 1 - spread;
+  for (const p of tree) {
+    const theta = p.angle + angle;
+    const depth = Math.sin(theta) * p.radius;
+    const perspective = 1 + depth * .36;
+    const x = centerX + scale * (Math.cos(theta) * p.radius * perspective * fade + p.dx * spread);
+    const y = centerY + scale * ((p.y - .015 + depth * .13) * perspective * fade + p.dy * spread);
+    const twinkle = .78 + .22 * Math.sin(time * 2.1 + p.phase);
+    const dot = p.dot * perspective * Math.max(.73, scale / 245);
+    ctx.globalAlpha = twinkle * (.65 + depth * .5);
+    ctx.fillStyle = palette[p.color];
+    ctx.fillRect(x, y, dot, dot);
+  }
+  star(centerX, centerY - scale * 1.005, Math.max(10, scale * .062), fade);
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(draw);
+}
+
+function setMode(next) {
+  mode = next;
+  scatterButton.textContent = next === 'tree' ? '散成星光' : '聚成圣诞树';
+}
+function reveal() {
+  if (card.open || pendingCard) return;
+  setMode('card');
+  pendingCard = setTimeout(() => {
+    pendingCard = undefined;
+    card.showModal();
+  }, reduced.matches ? 0 : 430);
+}
+openButton.addEventListener('click', reveal);
+scatterButton.addEventListener('click', () => {
+  if (pendingCard) return;
+  setMode(mode === 'tree' ? 'scatter' : 'tree');
+});
+card.addEventListener('close', () => {
+  setMode('tree');
+  openButton.focus();
+});
+scene.addEventListener('pointermove', (event) => {
+  pointer = (event.clientX / width - .5) * 2;
+});
+scene.addEventListener('pointerleave', () => { pointer = 0; });
+
+const cdn = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/';
+function loadHands() {
+  if (globalThis.Hands) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    const timer = setTimeout(() => fail(new Error('model timeout')), 18000);
+    function fail(error) {
+      clearTimeout(timer);
+      script.remove();
+      reject(error);
+    }
+    script.src = cdn + 'hands.js';
+    script.onload = () => { clearTimeout(timer); resolve(); };
+    script.onerror = () => fail(new Error('model unavailable'));
+    document.head.append(script);
+  });
+}
+function distance(a, b) {
+  return Math.hypot((a.x - b.x) * video.videoWidth / video.videoHeight, a.y - b.y);
+}
+function gesture(points) {
+  if (!points) return '';
+  const size = distance(points[0], points[9]);
+  if (!size) return '';
+  const extended = [8,12,16,20].map(tip =>
+    distance(points[tip], points[0]) > distance(points[tip - 2], points[0]) + size * .18);
+  if (distance(points[4], points[8]) < size * .33 && extended.slice(1).every(Boolean)) return 'card';
+  if (extended.every(Boolean) && distance(points[4], points[8]) > size * .48) return 'scatter';
+  if (extended.every(value => !value)) return 'tree';
+  return '';
+}
+function receive(results) {
+  const points = results.multiHandLandmarks?.[0];
+  const next = gesture(points);
+  if (points) pointer = (.5 - points[9].x) * 2.7;
+  if (!next) latched = '';
+  if (next !== candidate) {
+    candidate = next;
+    candidateTime = performance.now();
+    return;
+  }
+  if (!next || next === latched || performance.now() - candidateTime < 320 || card.open || pendingCard) return;
+  latched = next;
+  if (next === 'card') reveal();
+  else setMode(next);
+}
+function stopCamera(message = hint) {
+  cancelAnimationFrame(trackingFrame);
+  stream?.getTracks().forEach(track => track.stop());
+  video.srcObject = null;
+  stream = null;
+  candidate = latched = '';
+  pointer = 0;
+  cameraButton.disabled = false;
+  cameraButton.textContent = '开启手势';
+  cameraButton.setAttribute('aria-pressed', 'false');
+  status.textContent = message;
+}
+async function track() {
+  if (!stream) return;
+  try {
+    if (video.readyState >= 2 && !inFlight) {
+      inFlight = hands.send({image: video});
+      await inFlight;
+    }
+  } catch {
+    stopCamera('手势识别暂不可用，可以继续用按钮体验。');
+  } finally {
+    inFlight = null;
+  }
+  if (stream) trackingFrame = requestAnimationFrame(track);
+}
+cameraButton.addEventListener('click', async () => {
+  if (stream) { stopCamera(); return; }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    status.textContent = '当前环境无法打开摄像头，可以直接用按钮体验。';
+    return;
+  }
+  cameraButton.disabled = true;
+  status.textContent = '正在加载手势识别，请允许使用摄像头。';
+  try {
+    await loadHands();
+    if (!hands) {
+      const detector = new Hands({locateFile: file => cdn + file});
+      detector.setOptions({maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: .6, minTrackingConfidence: .6});
+      detector.onResults(receive);
+      await detector.initialize();
+      hands = detector;
+    }
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 640}}, audio: false});
+    video.srcObject = stream;
+    await video.play();
+    cameraButton.textContent = '关闭手势';
+    cameraButton.setAttribute('aria-pressed', 'true');
+    status.textContent = hint;
+    trackingFrame = requestAnimationFrame(track);
+  } catch {
+    stopCamera('摄像头或识别模型无法启动，可以继续用按钮体验。');
+  } finally {
+    cameraButton.disabled = false;
+  }
+});
+addEventListener('pagehide', () => stopCamera());
+new ResizeObserver(measure).observe(sky);
+measure();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
