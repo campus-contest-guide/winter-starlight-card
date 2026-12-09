@@ -56,6 +56,15 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 .gallery-head{display:flex;align-items:center;justify-content:space-between;min-height:39px;margin-bottom:9px}
 .gallery h2{margin:0;color:var(--ink);font:24px var(--serif)}
 .gallery .close{min-height:38px;width:38px;padding:0;font-size:22px;line-height:1}
+.upload-batch .gallery-head{gap:12px}
+.upload-batch p{color:var(--muted);font-size:14px;line-height:1.55}
+.upload-batch output{color:var(--gold);font-variant-numeric:tabular-nums}
+.upload-batch ol{display:grid;gap:4px;margin:12px 0;padding:0;list-style:none}
+.upload-batch li{display:flex;align-items:center;gap:8px;padding:3px 6px 3px 12px;border-bottom:1px solid var(--line);font-size:14px;text-align:left}
+.upload-batch li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upload-batch li button{min-height:37px;background:transparent;border-color:transparent;color:var(--muted)}
+.upload-batch #hang-batch{color:#261c10;background:#dfc28b;border-color:#dfc28b}
+.upload-batch #hang-batch:hover:not(:disabled){color:#261c10;background:#f4d8a3}
 .gallery-count{font:13px Georgia,serif;color:var(--gold);min-width:48px;text-align:left}
 .flip-area{perspective:1050px;position:relative;width:100%;height:clamp(185px,49svh,475px);margin:auto;touch-action:pan-y}
 .flip-card{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .42s cubic-bezier(.24,.75,.25,1)}
@@ -149,7 +158,21 @@ body[data-view-only] :is(#upload,#decorate,#decor-tray,#write-card,.gallery-edit
 <dialog id="photo-only" aria-label="星河中的照片">
   <div class="memory-swipe" id="memory-swipe" aria-hidden="true"></div>
 </dialog>
-<input type="file" id="append-input" accept="image/*" multiple hidden>
+<dialog class="gallery upload-batch" id="upload-batch" aria-labelledby="upload-title" aria-describedby="upload-instructions">
+  <div class="gallery-head">
+    <output id="batch-count" aria-label="已选照片数量">0 / 9</output>
+    <h2 id="upload-title">上传照片</h2>
+    <button type="button" id="close-upload" class="close" aria-label="取消上传">×</button>
+  </div>
+  <p id="upload-instructions">每批最多选 9 张。选图窗口只允许单选时，可重复点「选照片」，凑齐后一起挂上树。</p>
+  <ol id="batch-list" aria-label="待上传照片" hidden></ol>
+  <div class="buttons">
+    <button type="button" id="pick-photos" autofocus>选照片</button>
+    <button type="button" id="hang-batch" disabled>挂上树</button>
+  </div>
+  <p class="gallery-message" id="batch-message" role="status"></p>
+  <input type="file" id="append-input" accept="image/*" multiple hidden>
+</dialog>
 <input type="file" id="replace-input" accept="image/*" hidden>
 <dialog class="gallery" id="gallery" aria-labelledby="gallery-title">
   <div class="gallery-head">
@@ -245,6 +268,7 @@ const photoOnly = byId('photo-only');
 const memorySwipe = byId('memory-swipe');
 const cardEditor = byId('card-editor');
 const treeExport = byId('tree-export');
+const uploadBatch = byId('upload-batch');
 const appendInput = byId('append-input');
 const replaceInput = byId('replace-input');
 const browseButton = byId('browse');
@@ -259,6 +283,8 @@ let scattered = false;
 let selected = 0;
 let replaceId;
 let importing = false;
+const photoBatchLimit = 9;
+let pendingPhotos = [];
 let flipped = false;
 let opener = browseButton;
 let photoSoundOn=true, photoAudio;
@@ -839,32 +865,94 @@ async function addPhotos(files) {
   const onlyExamples = photos.length > 0 && photos.every(photo => photo.demo);
   importing = true;
   uploadMessage('正在读取 ' + files.length + ' 张照片…');
-  const accepted = [];
-  for (const file of files) {
-    try { accepted.push(await readPhoto(file)); } catch { /* Other valid files can still be added. */ }
-  }
-  if (accepted.length) {
-    if (onlyExamples) photos = photos.filter(photo => !photo.demo);
-    selected = photos.length;
-    photos.push(...accepted);
-    sceneView?.updatePhotos();
-    setScattered(false);
-    if (gallery.open) renderGallery();
-  }
-  const notes = [];
-  if (accepted.length) notes.push('已挂上 ' + accepted.length + ' 张照片，树上共 ' + photos.length + ' 张。');
-  if (accepted.length < files.length) notes.push('有照片无法读取，请试试 JPG、PNG 或 WebP。');
-  uploadMessage(notes.join(' '));
-  importing = false;
+  try {
+    const accepted = [];
+    for (const file of files) {
+      try { accepted.push(await readPhoto(file)); } catch { /* Other valid files can still be added. */ }
+    }
+    if (accepted.length) {
+      if (onlyExamples) photos = photos.filter(photo => !photo.demo);
+      selected = photos.length;
+      photos.push(...accepted);
+      sceneView?.updatePhotos();
+      setScattered(false);
+      if (gallery.open) renderGallery();
+    }
+    const notes = [];
+    if (accepted.length) notes.push('已挂上 ' + accepted.length + ' 张照片，树上共 ' + photos.length + ' 张。');
+    if (accepted.length < files.length) notes.push('有照片无法读取，请试试 JPG、PNG 或 WebP。');
+    uploadMessage(notes.join(' '));
+  } finally { importing = false; }
 }
+
+const batchList = byId('batch-list');
+const batchMessage = byId('batch-message');
+const pickPhotos = byId('pick-photos');
+const hangBatch = byId('hang-batch');
+
+function renderBatch() {
+  const count = pendingPhotos.length;
+  byId('batch-count').textContent = count + ' / ' + photoBatchLimit;
+  pickPhotos.textContent = count ? '继续选照片' : '选照片';
+  pickPhotos.disabled = count >= photoBatchLimit;
+  hangBatch.disabled = !count;
+  batchList.hidden = !count;
+  batchList.replaceChildren(...pendingPhotos.map((file,index)=>{
+    const item = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = name.title = file.name;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = '移除';
+    remove.setAttribute('aria-label','移除 ' + file.name);
+    remove.onclick = () => {
+      pendingPhotos.splice(index,1);
+      batchMessage.textContent = '';
+      renderBatch();
+      (batchList.children[Math.min(index,pendingPhotos.length-1)]?.lastElementChild || pickPhotos).focus();
+    };
+    item.append(name,remove);
+    return item;
+  }));
+}
+
+function stagePhotos(files) {
+  const available = photoBatchLimit - pendingPhotos.length;
+  pendingPhotos.push(...files.slice(0,available));
+  renderBatch();
+  batchMessage.textContent = files.length > available
+    ? '本批最多 9 张，超出的照片可以下一批再添加。'
+    : '';
+  if (pickPhotos.disabled) hangBatch.focus();
+}
+
+function openUpload() {
+  if (importing) { uploadMessage('正在读取上一批照片，请稍等。'); return; }
+  pendingPhotos = [];
+  batchMessage.textContent = '';
+  renderBatch();
+  uploadBatch.showModal();
+}
+byId('close-upload').onclick = () => uploadBatch.close();
+pickPhotos.onclick = () => appendInput.click();
+hangBatch.onclick = () => {
+  const files = pendingPhotos;
+  uploadBatch.close();
+  void addPhotos(files);
+};
+uploadBatch.addEventListener('close',()=>{
+  pendingPhotos = [];
+  batchList.replaceChildren();
+});
 appendInput.addEventListener('change', () => {
   const files = [...appendInput.files];
   appendInput.value = '';
-  void addPhotos(files);
+  if (uploadBatch.open && files.length) stagePhotos(files);
 });
 viewport.addEventListener('dragover',event=>{
   if (!event.dataTransfer?.types.includes('Files')) return;
   event.preventDefault();
+  if (document.body.hasAttribute('data-view-only')) return;
   viewport.classList.add('file-over');
   event.dataTransfer.dropEffect='copy';
 });
@@ -875,7 +963,12 @@ viewport.addEventListener('drop',event=>{
   if (!event.dataTransfer?.files.length) return;
   event.preventDefault();
   viewport.classList.remove('file-over');
-  void addPhotos([...event.dataTransfer.files]);
+  if (document.body.hasAttribute('data-view-only')) return;
+  const files = [...event.dataTransfer.files];
+  if (files.length > photoBatchLimit) {
+    openUpload();
+    if (uploadBatch.open) stagePhotos(files);
+  } else void addPhotos(files);
 });
 
 replaceInput.addEventListener('change', async () => {
@@ -897,11 +990,7 @@ replaceInput.addEventListener('change', async () => {
   } finally { importing = false; }
 });
 
-byId('upload').onclick = byId('add-in-gallery').onclick = () => {
-  if (importing) return;
-  uploadMessage('文件窗口支持多选。电脑可按住 Ctrl、Shift 或 ⌘ 选多张，也可把照片拖到树上。');
-  appendInput.click();
-};
+byId('upload').onclick = byId('add-in-gallery').onclick = openUpload;
 browseButton.onclick = () => openGallery();
 scatterButton.onclick = () => scattered ? setScattered(false) : scatterWithPhoto(scatterButton);
 byId('close-gallery').onclick = () => gallery.close();
@@ -1203,7 +1292,7 @@ byId('download-card').onclick=()=>{
   }
 };
 document.addEventListener('keydown', event => {
-  if (cardEditor.open || treeExport.open || photoOnly.open || byId('creation-dialog').open || !['ArrowLeft','ArrowRight'].includes(event.key) || event.altKey || event.metaKey ||
+  if (cardEditor.open || treeExport.open || uploadBatch.open || photoOnly.open || byId('creation-dialog').open || !['ArrowLeft','ArrowRight'].includes(event.key) || event.altKey || event.metaKey ||
       event.ctrlKey || event.target.matches('input,textarea,[contenteditable="true"]')) return;
   const direction = event.key === 'ArrowRight' ? 1 : -1;
   if (gallery.open) {
@@ -1997,7 +2086,7 @@ function classify(points) {
 function onHands(results) {
   if (!stream) return;
   const now = performance.now();
-  const context = cardEditor.open || treeExport.open || byId('creation-dialog').open ? 'editor'
+  const context = cardEditor.open || treeExport.open || uploadBatch.open || byId('creation-dialog').open ? 'editor'
     : photoOnly.open ? 'bare' : gallery.open ? 'photo' : 'tree';
   if (context !== gestureContext) {
     if (gestureContext) pinchArmed = false;
