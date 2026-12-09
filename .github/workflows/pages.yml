@@ -1,0 +1,39 @@
+name: Deploy greeting card
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - name: Package site and MediaPipe files
+        shell: bash
+        run: |
+          mkdir -p _site
+          cp index.html _site/
+          curl -fsSL --retry 3 https://registry.npmjs.org/@mediapipe/hands/-/hands-0.4.1675469240.tgz -o "$RUNNER_TEMP/mediapipe-hands.tgz"
+          tar -xzf "$RUNNER_TEMP/mediapipe-hands.tgz" -C _site --strip-components=1 package/hands.js package/hands.binarypb package/hand_landmark_lite.tflite package/hands_solution_packed_assets.data package/hands_solution_packed_assets_loader.js package/hands_solution_simd_wasm_bin.js package/hands_solution_simd_wasm_bin.wasm package/hands_solution_wasm_bin.js package/hands_solution_wasm_bin.wasm
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/google-ai-edge/mediapipe/v0.10.21/LICENSE -o _site/MEDIAPIPE-LICENSE.txt
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4
