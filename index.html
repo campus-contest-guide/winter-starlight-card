@@ -62,6 +62,12 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 .gallery-edit button{background:transparent;border-color:transparent;padding:0;min-height:40px;color:var(--muted);border-radius:4px}
 .gallery-edit button:hover:not(:disabled){background:transparent;border-color:transparent;color:#ffe1a8}
 .gallery-edit .save-card{color:#f1d09a}
+.card-entry{background:transparent;border:0!important;padding:0 .4em!important;min-height:28px!important;color:#edd4a4!important}
+.decor-tray{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;max-width:490px}
+.decor-tray button{min-height:35px;padding:.35em .7em;font-size:13px}
+.card-preview{display:block;width:min(100%,300px,38svh);height:auto;margin:0 auto 12px;border:1px solid #b796625c}
+.card-editor .edit-actions{justify-content:center}
+.card-editor .edit-form{max-width:370px}
 .edit-form{margin:10px auto 0;text-align:left}
 .edit-form label{display:block;margin-bottom:6px;color:var(--gold);font-size:14px}
 .edit-form textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:74px;padding:10px;border:1px solid var(--line);border-radius:7px;background:#06120d;color:var(--ink)}
@@ -92,8 +98,18 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
       <button id="browse" type="button">翻阅照片</button>
       <button id="scatter" type="button" aria-pressed="false">散成星光</button>
       <button id="camera" type="button" aria-pressed="false">开启手势</button>
+      <button id="decorate" type="button" aria-controls="decor-tray" aria-expanded="false">装饰圣诞树</button>
+    </div>
+    <div class="decor-tray" id="decor-tray" role="group" aria-label="选择挂件" hidden>
+      <button type="button" data-ornament="bell">金铃</button>
+      <button type="button" data-ornament="bauble">红球</button>
+      <button type="button" data-ornament="snow">雪花</button>
+      <button type="button" data-ornament="candy">拐杖糖</button>
+      <button type="button" data-ornament="gift">礼物</button>
+      <button type="button" id="undo-decor" disabled>撤销上一件</button>
     </div>
     <p id="status" role="status">拖动旋转 · 点击树上的照片</p>
+    <button class="card-entry" id="write-card" type="button">写一张贺卡</button>
   </footer>
 </main>
 <input type="file" id="append-input" accept="image/*" multiple hidden>
@@ -124,7 +140,7 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
     <button type="button" id="replace">替换这张</button>
     <button type="button" id="remove">删除这张</button>
     <button type="button" id="edit-wish">编辑祝福</button>
-    <button type="button" class="save-card" id="save-card">保存贺卡</button>
+    <button type="button" class="save-card" id="save-card">制作贺卡</button>
   </div>
   <form class="edit-form" id="wish-form" hidden>
     <label for="wish-input">写给看照片的人</label>
@@ -134,11 +150,26 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
   <p class="gallery-message" id="gallery-message" role="status"></p>
   <p class="gallery-hand" id="gallery-hand" hidden></p>
 </dialog>
+<dialog class="gallery card-editor" id="card-editor" aria-labelledby="card-title">
+  <div class="gallery-head">
+    <span class="gallery-count"></span>
+    <h2 id="card-title">写一张贺卡</h2>
+    <button type="button" id="close-editor" class="close" aria-label="关闭贺卡编辑">×</button>
+  </div>
+  <canvas class="card-preview" id="card-preview" width="1080" height="1440" role="img" aria-label="圣诞树贺卡预览"></canvas>
+  <div class="edit-form">
+    <label for="card-text">写下你的圣诞祝福</label>
+    <textarea id="card-text" maxlength="160" rows="3" autofocus></textarea>
+    <div class="edit-actions"><button type="button" id="download-card">保存贺卡图片</button></div>
+    <p class="gallery-message" id="card-message" role="status"></p>
+  </div>
+</dialog>
 <script>
 'use strict';
 const byId = id => document.getElementById(id);
 const viewport = byId('viewport');
 const gallery = byId('gallery');
+const cardEditor = byId('card-editor');
 const appendInput = byId('append-input');
 const replaceInput = byId('replace-input');
 const browseButton = byId('browse');
@@ -157,6 +188,8 @@ let replaceId;
 let importing = false;
 let flipped = false;
 let opener = browseButton;
+const decorations = [];
+const ornamentLabels = {bell:'金铃',bauble:'红球',snow:'雪花',candy:'拐杖糖',gift:'礼物'};
 
 function seeded(seed) {
   return () => {
@@ -273,7 +306,7 @@ function renderGallery(direction = 0) {
   setFlipped(false);
   byId('flip-area').hidden = !photo;
   byId('count').textContent = photo ? (selected + 1) + ' / ' + photos.length : '0 / 9';
-  for (const id of ['flip','replace','remove','edit-wish','save-card']) byId(id).disabled = !photo;
+  for (const id of ['flip','replace','remove','edit-wish']) byId(id).disabled = !photo;
   byId('prev').disabled = byId('next').disabled = photos.length < 2;
   if (photo) {
     image.src = photo.source;
@@ -311,6 +344,88 @@ function setScattered(value) {
   scatterButton.textContent = value ? '聚成圣诞树' : '散成星光';
   scatterButton.setAttribute('aria-pressed', String(value));
   sceneView?.wake();
+}
+
+const decorButton = byId('decorate');
+const decorTray = byId('decor-tray');
+const undoDecor = byId('undo-decor');
+decorButton.onclick = () => {
+  decorTray.hidden = !decorTray.hidden;
+  decorButton.setAttribute('aria-expanded',String(!decorTray.hidden));
+};
+decorTray.addEventListener('click', event => {
+  const button = event.target.closest('button[data-ornament]');
+  if (!button) return;
+  if (decorations.length >= 24) { statusMessage('最多可挂 24 件装饰，可以先撤销一件。'); return; }
+  const type = button.dataset.ornament;
+  const item = {type, angle:sceneView?.frontAngle() || Math.PI/2};
+  decorations.push(item);
+  undoDecor.disabled = false;
+  setScattered(false);
+  sceneView?.updateDecorations();
+  statusMessage('已挂上' + ornamentLabels[type] + ' · ' + decorations.length + ' 件装饰');
+});
+undoDecor.onclick = () => {
+  if (!decorations.length) return;
+  const removed = decorations.pop();
+  undoDecor.disabled = !decorations.length;
+  sceneView?.updateDecorations();
+  statusMessage('已取下' + ornamentLabels[removed.type]);
+};
+
+function drawOrnament(ctx,type,x,y,size) {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(size/100,size/100);
+  ctx.lineJoin = ctx.lineCap = 'round';
+  if (type === 'bell') {
+    const gradient = ctx.createLinearGradient(-39,-32,40,25);
+    gradient.addColorStop(0,'#825125');
+    gradient.addColorStop(.43,'#f5d38a');
+    gradient.addColorStop(.68,'#d6ac60');
+    gradient.addColorStop(1,'#ac7440');
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.moveTo(-36,23);
+    ctx.quadraticCurveTo(-21,14,-20,-10);
+    ctx.bezierCurveTo(-19,-44,19,-44,20,-10);
+    ctx.quadraticCurveTo(21,14,36,23);
+    ctx.quadraticCurveTo(1,38,-36,23);
+    ctx.fill();
+    ctx.fillStyle='#f1ca79';
+    ctx.beginPath();ctx.arc(0,30,7,0,tau);ctx.fill();
+  } else if (type === 'bauble') {
+    const gradient = ctx.createRadialGradient(-12,-14,0,0,4,36);
+    gradient.addColorStop(0,'#ffdbbe');
+    gradient.addColorStop(.17,'#ce696b');
+    gradient.addColorStop(.53,'#a8384d');
+    gradient.addColorStop(1,'#4b162b');
+    ctx.fillStyle=gradient;
+    ctx.beginPath();ctx.arc(0,5,32,0,tau);ctx.fill();
+    ctx.fillStyle='#d3b277';ctx.fillRect(-9,-34,18,9);
+    ctx.strokeStyle='#e6bc757a';ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(0,8,30,10,-.24,0,tau);ctx.stroke();
+  } else if (type === 'snow') {
+    ctx.strokeStyle='#e0eade';ctx.lineWidth=3.2;
+    for (let i=0;i<6;i++) {
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-40);
+      ctx.moveTo(-10,-31);ctx.lineTo(0,-21);ctx.lineTo(10,-31);ctx.stroke();
+      ctx.rotate(tau/6);
+    }
+  } else if (type === 'candy') {
+    ctx.rotate(.27);
+    ctx.strokeStyle='#f0dfc1';ctx.lineWidth=14;
+    ctx.beginPath();ctx.moveTo(-10,36);ctx.lineTo(-10,-22);ctx.arc(7,-22,17,Math.PI,tau);ctx.stroke();
+    ctx.strokeStyle='#ac3e55';ctx.lineWidth=7;ctx.setLineDash([7,11]);ctx.stroke();
+  } else {
+    ctx.fillStyle='#9f4653';ctx.fillRect(-31,-13,62,49);
+    ctx.fillStyle='#c75d63';ctx.fillRect(-35,-20,70,13);
+    ctx.fillStyle='#e4bc78';ctx.fillRect(-5,-20,10,56);
+    ctx.strokeStyle='#e4bc78';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(0,-20);ctx.bezierCurveTo(-39,-26,-17,-50,0,-20);
+    ctx.bezierCurveTo(17,-50,39,-26,0,-20);ctx.stroke();
+  }
+  ctx.restore();
 }
 
 async function readPhoto(file) {
@@ -461,113 +576,172 @@ function wrapWish(ctx, value, width) {
   });
 }
 
-function drawGreeting(photo) {
+const editorText = byId('card-text');
+const cardPreview = byId('card-preview');
+const cardStatus = byId('card-message');
+let cardBackdrop;
+let cardFrame = 0;
+let editorOpener;
+let cardDraft;
+const cardSerif = getComputedStyle(document.documentElement).getPropertyValue('--serif').trim();
+
+function buildCardBackdrop() {
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1440;
   const ctx = canvas.getContext('2d',{alpha:false});
-  const dark = ctx.createRadialGradient(540,575,0,540,620,850);
-  dark.addColorStop(0,'#213d2c');
-  dark.addColorStop(.62,'#0d2219');
-  dark.addColorStop(1,'#050d09');
+  const dark = ctx.createRadialGradient(548,574,35,530,653,863);
+  dark.addColorStop(0,'#263e32');
+  dark.addColorStop(.64,'#13271f');
+  dark.addColorStop(1,'#07100e');
   ctx.fillStyle = dark;
   ctx.fillRect(0,0,1080,1440);
   const random = seeded(14122026);
-  ctx.fillStyle = '#e4bf81';
-  for (let i = 0; i < 310; i++) {
-    ctx.globalAlpha = .065 + random()*.24;
-    const size = .7 + random()**4*3;
-    ctx.fillRect(45 + random()*990,45 + random()*1350,size,size);
+  for (let i=0;i<640;i++) {
+    const d=.6+random()**5*4;
+    ctx.fillStyle = i%4===0 ? '#f8dca2' : '#b9cfb3';
+    ctx.globalAlpha = .09 + random()*.37;
+    ctx.fillRect(39+random()*1002,40+random()*1360,d,d);
   }
   ctx.globalAlpha = 1;
-  ctx.strokeStyle = '#bb9b64';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(31,31,1018,1378);
-  ctx.fillStyle = '#e6c68f';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '32px Georgia, serif';
-  for (const x of [31,1049]) for (const y of [31,1409]) ctx.fillText('✦',x,y);
-  ctx.font = '22px Georgia, serif';
-  ctx.fillText('M E R R Y   C H R I S T M A S',540,105);
-  const serif = getComputedStyle(document.documentElement).getPropertyValue('--serif').trim();
-  ctx.fillStyle = '#f8e7c5';
-  ctx.font = '83px ' + serif;
-  ctx.fillText('冬 夜 来 信',540,187);
+  ctx.strokeStyle='#ba9b6a';ctx.lineWidth=1.4;
+  ctx.strokeRect(34,34,1012,1372);
+  ctx.strokeStyle='#c7a97850';
+  ctx.strokeRect(47,47,986,1346);
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='#eed3a0';ctx.font='31px Georgia,serif';
+  for (const x of [34,1046]) for (const y of [34,1406]) ctx.fillText('✦',x,y);
 
-  ctx.fillStyle = '#c5a876';
-  ctx.fillRect(173,263,734,594);
-  ctx.fillStyle = '#e8d6b1';
-  ctx.fillRect(176,266,728,588);
-  ctx.fillStyle = '#11231b';
-  ctx.fillRect(197,287,686,524);
-  const scale = Math.min(686/photo.canvas.width,524/photo.canvas.height);
-  const width = photo.canvas.width*scale;
-  const height = photo.canvas.height*scale;
-  ctx.drawImage(photo.canvas,540-width/2,549-height/2,width,height);
-  ctx.fillStyle = '#8d7047';
-  ctx.fillRect(504,831,72,2);
+  function sprig(x,y,length,angle) {
+    ctx.save();
+    ctx.translate(x,y);ctx.rotate(angle);
+    ctx.strokeStyle='#aa8e5c';ctx.lineWidth=2.1;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(length*.53,-16,length,0);ctx.stroke();
+    const tones=['#274a3c','#406955','#5a7d60','#80967a','#bbae79'];
+    for (let i=0;i<104;i++) {
+      const progress=random();
+      const point=progress*length;
+      const height=(19+random()*48)*Math.sin(Math.PI*(.10+.9*progress));
+      const direction=i%2===0?-1:1;
+      ctx.globalAlpha=.37+random()*.45;
+      ctx.strokeStyle=tones[i%tones.length];
+      ctx.lineWidth=.9+random()*1.5;
+      ctx.beginPath();ctx.moveTo(point,-13*progress);
+      ctx.quadraticCurveTo(point+height*.32,direction*height*.46,point+height*.67,direction*height);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  for (let i=0;i<6;i++) {
+    sprig(66+i*13,58+i*11,355-i*31,.15+i*.215);
+    sprig(1014-i*13,58+i*11,355-i*31,Math.PI-.15-i*.215);
+  }
+  for (let i=0;i<4;i++) {
+    sprig(58+i*11,1370-i*13,295-i*24,-.19-i*.16);
+    sprig(1022-i*11,1370-i*13,295-i*24,Math.PI+.19+i*.16);
+  }
+  ctx.strokeStyle='#c8a56c90';ctx.lineWidth=1.4;
+  for (const [x,y] of [[190,255],[913,222],[807,173]]) {
+    ctx.beginPath();ctx.moveTo(x,43);ctx.lineTo(x,y-20);ctx.stroke();
+  }
+  drawOrnament(ctx,'bauble',190,270,139);
+  drawOrnament(ctx,'bell',914,234,135);
+  drawOrnament(ctx,'snow',807,183,90);
+  drawOrnament(ctx,'candy',160,1264,139);
+  drawOrnament(ctx,'gift',907,1267,148);
+  for(const [x,y] of [[220,157],[252,175],[898,121],[866,142],[240,1302],[822,1324]]) {
+    ctx.fillStyle='#863b4b';ctx.beginPath();ctx.arc(x,y,9,0,tau);ctx.fill();
+    ctx.fillStyle='#d78881';ctx.beginPath();ctx.arc(x-3,y-3,2.1,0,tau);ctx.fill();
+  }
+  ctx.strokeStyle='#b9935c';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(463,216);ctx.lineTo(617,216);ctx.stroke();
+  ctx.fillStyle='#edc98c';ctx.font='25px Georgia,serif';
+  ctx.fillText('M E R R Y   C H R I S T M A S',540,295);
 
-  const paper = ctx.createLinearGradient(125,892,955,1350);
-  paper.addColorStop(0,'#e4cca3');
-  paper.addColorStop(.52,'#f4e5c5');
-  paper.addColorStop(1,'#d9bc8f');
-  ctx.fillStyle = paper;
-  ctx.fillRect(119,900,842,438);
-  ctx.strokeStyle = '#947344';
-  ctx.strokeRect(132,913,816,412);
-  ctx.fillStyle = '#4e3625';
-  ctx.font = '58px ' + serif;
-  ctx.fillText('圣诞快乐',540,986);
-  ctx.fillStyle = '#896842';
-  ctx.fillRect(475,1031,130,1.5);
-  ctx.fillStyle = '#4e3829';
-  let size = 42;
-  let lines;
-  for (; size >= 30; size -= 2) {
-    ctx.font = size + 'px ' + serif;
-    lines = wrapWish(ctx,photo.wish,706);
-    if (size*1.32*lines.length <= 236) break;
-  }
-  if (size < 30) {
-    size = 30;
-    lines = wrapWish(ctx,photo.wish.replace(/\s+/g,' '),706);
-  }
-  const lineHeight = size * 1.32;
-  for (let i = 0; i < lines.length; i++) {
-    ctx.fillText(lines[i],540,1175 + (i-(lines.length-1)/2)*lineHeight);
-  }
+  const paper = ctx.createRadialGradient(519,650,40,540,723,583);
+  paper.addColorStop(0,'#fff2d6');
+  paper.addColorStop(.62,'#ead8b2');
+  paper.addColorStop(1,'#ccb084');
+  ctx.shadowColor='#0008';ctx.shadowBlur=42;ctx.shadowOffsetY=18;
+  ctx.fillStyle=paper;
+  ctx.fillRect(128,385,824,724);
+  ctx.shadowBlur=ctx.shadowOffsetY=0;
+  ctx.strokeStyle='#ad8b56';ctx.lineWidth=2;
+  ctx.strokeRect(147,404,786,686);
+  ctx.strokeStyle='#b4926740';ctx.lineWidth=1.4;
+  ctx.strokeRect(157,414,766,666);
+  ctx.fillStyle='#896438';ctx.font='28px Georgia,serif';ctx.fillText('✦',540,499);
+  ctx.fillStyle='#503a29';ctx.font='70px '+cardSerif;ctx.fillText('圣 诞 快 乐',540,599);
+  ctx.strokeStyle='#a27a49';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(467,666);ctx.lineTo(613,666);ctx.stroke();
+  ctx.fillStyle='#e1c390';ctx.font='30px '+cardSerif;
+  ctx.fillText('冬 夜 来 信',540,1261);
   return canvas;
 }
 
-byId('save-card').onclick = () => {
-  const photo = currentPhoto();
-  if (!photo) return;
-  if (!wishForm.hidden) saveWish(photo);
-  const button = byId('save-card');
-  button.disabled = true;
+function paintCard() {
+  cardFrame = 0;
+  cardBackdrop ??= buildCardBackdrop();
+  const ctx = cardPreview.getContext('2d',{alpha:false});
+  ctx.drawImage(cardBackdrop,0,0);
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillStyle='#543928';
+  const wish = editorText.value.trim();
+  cardPreview.setAttribute('aria-label','圣诞贺卡预览。'+wish);
+  let size=52;
+  let lines;
+  for(;size>=30;size-=2) {
+    ctx.font=size+'px '+cardSerif;
+    lines=wrapWish(ctx,wish,680);
+    if(size*1.29*lines.length<=285)break;
+  }
+  if(size<30){size=30;lines=wrapWish(ctx,wish.replace(/\s+/g,' '),680);}
+  const lineHeight=size*1.29;
+  lines.forEach((line,index)=>ctx.fillText(line,540,856+(index-(lines.length-1)/2)*lineHeight));
+}
+
+function openCardEditor(trigger) {
+  editorOpener=trigger;
+  editorText.value=cardDraft ?? currentPhoto()?.wish ?? defaultWish;
+  cardStatus.textContent='';
+  cardEditor.showModal();
+  paintCard();
+}
+byId('write-card').onclick=event=>openCardEditor(event.currentTarget);
+byId('save-card').onclick=event=>openCardEditor(event.currentTarget);
+byId('close-editor').onclick=()=>cardEditor.close();
+cardEditor.addEventListener('close',()=>{cardDraft=editorText.value;editorOpener?.focus();});
+editorText.addEventListener('input',()=>{
+  cardStatus.textContent='';
+  if(!cardFrame)cardFrame=requestAnimationFrame(paintCard);
+});
+byId('download-card').onclick=()=>{
+  const button=byId('download-card');
+  if(cardFrame)cancelAnimationFrame(cardFrame);
+  paintCard();
+  button.disabled=true;
   try {
-    drawGreeting(photo).toBlob(blob => {
-      button.disabled = !currentPhoto();
-      if (!blob) { galleryMessage('贺卡暂时无法保存，请重试。'); return; }
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = '冬夜来信-圣诞贺卡.png';
-      gallery.append(link);
+    cardPreview.toBlob(blob=>{
+      button.disabled=false;
+      if(!blob){cardStatus.textContent='贺卡暂时无法保存，请重试。';return;}
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=url;
+      link.download='冬夜来信-圣诞贺卡.png';
+      cardEditor.append(link);
       link.click();
       link.remove();
-      setTimeout(() => URL.revokeObjectURL(url),60000);
-      galleryMessage('贺卡已生成，请查看浏览器下载。');
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+      cardStatus.textContent='贺卡已生成，请查看浏览器下载。';
     },'image/png');
   } catch {
-    button.disabled = false;
-    galleryMessage('贺卡暂时无法保存，请重试。');
+    button.disabled=false;
+    cardStatus.textContent='贺卡暂时无法保存，请重试。';
   }
 };
-
 document.addEventListener('keydown', event => {
-  if (!['ArrowLeft','ArrowRight'].includes(event.key) || event.altKey || event.metaKey ||
+  if (cardEditor.open || !['ArrowLeft','ArrowRight'].includes(event.key) || event.altKey || event.metaKey ||
       event.ctrlKey || event.target.matches('input,textarea,[contenteditable="true"]')) return;
   const direction = event.key === 'ArrowRight' ? 1 : -1;
   if (gallery.open) {
@@ -642,6 +816,8 @@ function makeScene(T) {
   const treeHeight = treeTop - ground;
   const photosGroup = new T.Group();
   tree.add(photosGroup);
+  const decorGroup = new T.Group();
+  tree.add(decorGroup);
   const raycaster = new T.Raycaster();
   const mouse = new T.Vector2();
   const smallDevice = matchMedia('(max-width: 560px)').matches;
@@ -649,6 +825,7 @@ function makeScene(T) {
   let targetAngle = .04;
   let blend = scattered ? 1 : 0;
   let last = 0, elapsed = 0, frame = 0;
+  let cameraActive = false;
   let drag;
   const mats = [];
   const greens = ['#247651','#359064','#53b68b','#7ace9f','#a5dcbe'];
@@ -834,10 +1011,50 @@ function makeScene(T) {
     wake();
   }
 
+  const ornamentTextures = new Map();
+  function ornamentTexture(type) {
+    if (!ornamentTextures.has(type)) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 192;
+      const ctx = canvas.getContext('2d');
+      const halo = ctx.createRadialGradient(96,100,8,96,100,88);
+      halo.addColorStop(0,type==='bauble'?'#d35b6a70':'#f1cd8a67');
+      halo.addColorStop(1,'#f1cd8a00');
+      ctx.fillStyle=halo;
+      ctx.fillRect(0,0,192,192);
+      drawOrnament(ctx,type,96,102,115);
+      const texture = new T.CanvasTexture(canvas);
+      texture.colorSpace=T.SRGBColorSpace;
+      ornamentTextures.set(type,texture);
+    }
+    return ornamentTextures.get(type);
+  }
+
+  function updateDecorations() {
+    for (const sprite of [...decorGroup.children]) {
+      decorGroup.remove(sprite);
+      sprite.material.dispose();
+    }
+    decorations.forEach(({type,angle},index)=>{
+      const fraction=.11 + ((index * .381966 + .12)%1) * .73;
+      const a=angle + Math.sin(index*2.4)*1.12;
+      const radius=radiusAt(fraction)+.19;
+      const material=new T.SpriteMaterial({map:ornamentTexture(type),transparent:true,depthWrite:false});
+      const sprite=new T.Sprite(material);
+      sprite.position.set(radius*Math.cos(a),ground+fraction*treeHeight,radius*Math.sin(a));
+      sprite.scale.set(.56,.56,1);
+      sprite.userData.y=sprite.position.y;
+      sprite.userData.phase=index*2.4;
+      sprite.renderOrder=3;
+      decorGroup.add(sprite);
+    });
+    wake();
+  }
+
   function sizeCanvas() {
     const width = Math.max(1, viewport.clientWidth);
     const height = Math.max(1, viewport.clientHeight);
-    const ratio = Math.min(devicePixelRatio || 1, smallDevice ? 1.5 : 1.7);
+    const ratio = Math.min(devicePixelRatio || 1, cameraActive ? 1.05 : smallDevice ? 1.5 : 1.7);
     renderer.setPixelRatio(ratio);
     renderer.setSize(width,height,false);
     camera.aspect = width / height;
@@ -849,6 +1066,7 @@ function makeScene(T) {
 
   function render(now) {
     frame = 0;
+    if (cameraActive && last && now-last < 31 && !reduced.matches) { wake(); return; }
     const dt = last ? Math.min((now-last)/1000,.05) : 1/60;
     last = now;
     if (!reduced.matches) elapsed += dt;
@@ -869,6 +1087,12 @@ function makeScene(T) {
       mesh.rotation.y = -orbitAngle + Math.sin(a - orbitAngle)*.22;
       mesh.rotation.z = Math.sin(a + elapsed*1.18)*.12;
       mesh.material.opacity = Math.max(0,1-blend*2.5);
+    }
+    for (const sprite of decorGroup.children) {
+      sprite.visible=blend<.48;
+      sprite.position.y=sprite.userData.y + Math.sin(elapsed*1.63+sprite.userData.phase)*.047;
+      sprite.material.rotation=Math.sin(elapsed*1.04+sprite.userData.phase)*.15;
+      sprite.material.opacity=Math.max(0,1-blend*2.1);
     }
     renderer.render(scene,camera);
     if (!reduced.matches && !document.hidden) wake();
@@ -921,7 +1145,10 @@ function makeScene(T) {
   new ResizeObserver(sizeCanvas).observe(viewport);
   sizeCanvas();
   updatePhotos();
-  return {rotate,updatePhotos,wake};
+  updateDecorations();
+  return {rotate,updatePhotos,updateDecorations,wake,
+    frontAngle:()=>orbitAngle+Math.PI/2,
+    setTracking(active){cameraActive=active;sizeCanvas();}};
 }
 
 async function startScene() {
@@ -933,6 +1160,7 @@ async function startScene() {
     const T = await withDeadline(import(sources[0]),4500)
       .catch(() => withDeadline(import(sources[1]),8500));
     sceneView = makeScene(T);
+    if (stream) sceneView.setTracking(true);
   } catch {
     statusMessage('3D 画面暂时无法启动，仍可上传和翻阅照片。');
   }
@@ -946,14 +1174,18 @@ const cameraButton = byId('camera');
 const handPreview = byId('hand-preview');
 const handFeedback = byId('hand-feedback');
 const galleryHand = byId('gallery-hand');
-const handHint = '张开手掌散开，握拳聚拢。左右挥手转树。拇指碰食指，打开照片。';
+const handHint = '拇指碰食指打开照片，左右挥手翻面。张开手掌散开，握拳聚拢。';
 let stream, tracker, cameraRun = 0, cameraFrame;
 let handState, handStateStarted, sameGestureFrames, gestureLatch, swipeAnchor;
 let lastSwipe = -Infinity, lastHand = -Infinity, mediaTime = -1;
 let trackingTask;
 
 function handMessage(message) {
-  if (handFeedback.textContent !== message) handFeedback.textContent = message;
+  if (handFeedback.textContent === message) return;
+  handFeedback.textContent = message;
+  if (!reduced.matches && message.includes('·')) {
+    handFeedback.animate([{opacity:.35,transform:'scale(.95)'},{opacity:1,transform:'none'}],{duration:210});
+  }
 }
 
 function withDeadline(promise, ms) {
@@ -1024,7 +1256,7 @@ function classify(points) {
 }
 
 function onHands(results) {
-  if (!stream) return;
+  if (!stream || cardEditor.open) return;
   const now = performance.now();
   const points = results.multiHandLandmarks?.[0];
   if (!points) {
@@ -1039,13 +1271,13 @@ function onHands(results) {
   lastHand = now;
   const state = classify(points);
   const x = 1-points[9].x;
-  if (!swipeAnchor || now-swipeAnchor.time > 290) swipeAnchor = {x,time:now};
+  if (!swipeAnchor || now-swipeAnchor.time > 260) swipeAnchor = {x,time:now};
   const delta = x-swipeAnchor.x;
-  if (state !== 'pinch' && Math.abs(delta) > .15 && now-lastSwipe > 380) {
+  if (state !== 'pinch' && Math.abs(delta) > .12 && now-lastSwipe > 295) {
     const direction = Math.sign(delta);
-    if (gallery.open) {
-      movePhoto(direction);
-      galleryHand.textContent = '已翻页。拇指碰食指，可翻看祝福。';
+    if (gallery.open && wishForm.hidden) {
+      setFlipped(!flipped);
+      galleryHand.textContent = flipped ? '已翻到祝福 · 再挥一次翻回照片' : '已翻回照片 · 再挥一次翻看祝福';
     } else if (!scattered) {
       sceneView?.rotate(direction*.82);
       handMessage(direction > 0 ? '已向右转动' : '已向左转动');
@@ -1074,16 +1306,13 @@ function onHands(results) {
     return;
   }
   if (state === gestureLatch || sameGestureFrames < 2 ||
-      held < (state === 'pinch' ? 75 : 130) || now-lastSwipe < 215) return;
+      held < (state === 'pinch' ? 36 : 55) || now-lastSwipe < 165) return;
   gestureLatch = state;
   if (state === 'pinch') {
-    if (gallery.open && wishForm.hidden) {
-      setFlipped(!flipped);
-      galleryHand.textContent = flipped ? '已翻到祝福。松开手指，再碰一下可翻回。' : '已翻回照片。左右挥手可翻页。';
-    } else if (!gallery.open && photos.length) {
+    if (!gallery.open && photos.length) {
       handMessage('捏合 · 打开照片');
       openGallery(undefined,cameraButton);
-      galleryHand.textContent = '松开手指，再用拇指碰食指，可以翻看祝福。';
+      galleryHand.textContent = '松开手指，向左或向右挥一下，翻看祝福。';
     }
   } else if (!gallery.open) {
     setScattered(state === 'open');
@@ -1105,6 +1334,7 @@ function stopCamera(message = '拖动旋转 · 点击树上的照片') {
   mediaTime = -1;
   handPreview.classList.remove('live');
   handFeedback.hidden = galleryHand.hidden = true;
+  sceneView?.setTracking(false);
   cameraButton.disabled = false;
   cameraButton.textContent = '开启手势';
   cameraButton.setAttribute('aria-pressed','false');
@@ -1154,7 +1384,7 @@ cameraButton.onclick = async () => {
   statusMessage('请允许使用摄像头。');
   try {
     const media = await navigator.mediaDevices.getUserMedia({video:{
-      facingMode:'user', width:{ideal:480}, height:{ideal:360}, frameRate:{ideal:24}
+      facingMode:'user', width:{ideal:384}, height:{ideal:288}, frameRate:{ideal:24}
     },audio:false});
     if (run !== cameraRun) { media.getTracks().forEach(track => track.stop()); return; }
     stream = media;
@@ -1169,6 +1399,7 @@ cameraButton.onclick = async () => {
   cameraButton.textContent = '关闭手势';
   cameraButton.setAttribute('aria-pressed','true');
   handPreview.classList.add('live');
+  sceneView?.setTracking(true);
   handFeedback.hidden = false;
   handMessage('准备识别…');
   statusMessage('正在准备手势识别，首次使用需要下载模型。');
@@ -1178,7 +1409,7 @@ cameraButton.onclick = async () => {
     statusMessage(handHint);
     handMessage('把手放进画面');
     galleryHand.hidden = false;
-    galleryHand.textContent = '左右挥手翻页。拇指碰食指，翻看祝福。';
+    galleryHand.textContent = '向左或向右挥一下，就能翻面。';
     queueCameraFrame(run);
   } catch {
     if (run === cameraRun) stopCamera('手势模型暂时无法加载。拖动、翻阅和键盘操作仍可使用。');
@@ -1189,3 +1420,4 @@ startScene();
 </script>
 </body>
 </html>
+
