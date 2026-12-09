@@ -223,6 +223,43 @@ function loadHands() {
     document.head.append(script);
   });
 }
+async function prepareHands() {
+  await loadHands();
+  if (hands) return;
+  const detector = new Hands({locateFile: file => cdn + file});
+  detector.setOptions({maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: .6, minTrackingConfidence: .6});
+  detector.onResults(receive);
+  let timeout;
+  const initialization = detector.initialize();
+  try {
+    await Promise.race([
+      initialization,
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('model initialization timeout')), 18000);
+      })
+    ]);
+    hands = detector;
+  } catch (error) {
+    void initialization.then(() => detector.close(), () => detector.close()).catch(() => {});
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+function cameraError(error) {
+  switch (error?.name) {
+    case 'NotAllowedError':
+    case 'SecurityError':
+      return '浏览器未授予摄像头权限。请在 Chrome 或 Edge 中直接打开网页，并在站点设置里允许摄像头。';
+    case 'NotFoundError':
+      return '没有找到摄像头。请检查设备是否连接，或换一台带摄像头的设备。';
+    case 'NotReadableError':
+    case 'AbortError':
+      return '摄像头无法读取。请关闭正在使用摄像头的视频通话或录制软件，再重试。';
+    default:
+      return '摄像头无法读取。请检查系统和浏览器的摄像头设置。';
+  }
+}
 function distance(a, b) {
   return Math.hypot((a.x - b.x) * video.videoWidth / video.videoHeight, a.y - b.y);
 }
@@ -281,29 +318,32 @@ async function track() {
 cameraButton.addEventListener('click', async () => {
   if (stream) { stopCamera(); return; }
   if (!navigator.mediaDevices?.getUserMedia) {
-    status.textContent = '当前环境无法打开摄像头，可以直接用按钮体验。';
+    status.textContent = '当前浏览器环境不支持摄像头访问。请在 Chrome 或 Edge 中直接打开网页。';
     return;
   }
   cameraButton.disabled = true;
-  status.textContent = '正在加载手势识别，请允许使用摄像头。';
+  status.textContent = '正在请求摄像头权限，请选择允许。';
   try {
-    await loadHands();
-    if (!hands) {
-      const detector = new Hands({locateFile: file => cdn + file});
-      detector.setOptions({maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: .6, minTrackingConfidence: .6});
-      detector.onResults(receive);
-      await detector.initialize();
-      hands = detector;
-    }
     stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 640}}, audio: false});
     video.srcObject = stream;
     await video.play();
+  } catch (error) {
+    stopCamera(cameraError(error));
+    return;
+  }
+  const currentStream = stream;
+  status.textContent = '摄像头已开启，正在加载手势识别模型。';
+  try {
+    await prepareHands();
+    if (stream !== currentStream) return;
     cameraButton.textContent = '关闭手势';
     cameraButton.setAttribute('aria-pressed', 'true');
     status.textContent = hint;
     trackingFrame = requestAnimationFrame(track);
   } catch {
-    stopCamera('摄像头或识别模型无法启动，可以继续用按钮体验。');
+    if (stream === currentStream) {
+      stopCamera('摄像头可用，但手势模型加载失败。请检查网络后重试，或直接用按钮体验。');
+    }
   } finally {
     cameraButton.disabled = false;
   }
