@@ -65,6 +65,15 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 .card-entry{background:transparent;border:0!important;padding:0 .4em!important;min-height:28px!important;color:#edd4a4!important}
 .decor-tray{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;max-width:490px}
 .decor-tray button{min-height:35px;padding:.35em .7em;font-size:13px}
+.decor-tray [data-ornament]{touch-action:none;cursor:grab}
+.viewport.placing{cursor:crosshair}
+.viewport.decorating{touch-action:none}
+.viewport.file-over{outline:1px dashed #d8bd89;outline-offset:-14px}
+.drag-ornament{position:fixed;z-index:5;pointer-events:none;transform:translate(-50%,-50%);width:66px;height:66px;filter:drop-shadow(0 0 9px #e5c38090)}
+.background-tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin:0 0 10px}
+.background-tools label{display:inline-flex;gap:5px;align-items:center;font-size:13px;color:var(--gold);margin:0}
+.background-tools input[type=color]{width:31px;height:29px;padding:1px;border:1px solid var(--line);border-radius:4px;background:transparent}
+.background-tools button{min-height:36px;padding:.35em .8em;font-size:13px}
 .card-preview{display:block;width:min(100%,300px,38svh);height:auto;margin:0 auto 12px;border:1px solid #b796625c}
 .card-editor .edit-actions{justify-content:center}
 .card-editor .edit-form{max-width:370px}
@@ -106,6 +115,11 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
       <button type="button" data-ornament="snow">雪花</button>
       <button type="button" data-ornament="candy">拐杖糖</button>
       <button type="button" data-ornament="gift">礼物</button>
+      <button type="button" data-ornament="bow">丝带结</button>
+      <button type="button" data-ornament="wreath">松枝花环</button>
+      <button type="button" data-ornament="star">金星</button>
+      <button type="button" data-ornament="mitten">红手套</button>
+      <button type="button" data-ornament="ginger">姜饼人</button>
       <button type="button" id="undo-decor" disabled>撤销上一件</button>
     </div>
     <p id="status" role="status">拖动旋转 · 点击树上的照片</p>
@@ -136,7 +150,7 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
     <button type="button" id="next">下一张</button>
   </div>
   <div class="gallery-edit">
-    <button type="button" id="add-in-gallery">添加照片</button>
+    <button type="button" id="add-in-gallery">添加照片（可多选）</button>
     <button type="button" id="replace">替换这张</button>
     <button type="button" id="remove">删除这张</button>
     <button type="button" id="edit-wish">编辑祝福</button>
@@ -157,6 +171,12 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
     <button type="button" id="close-editor" class="close" aria-label="关闭贺卡编辑">×</button>
   </div>
   <canvas class="card-preview" id="card-preview" width="1080" height="1440" role="img" aria-label="圣诞树贺卡预览"></canvas>
+  <div class="background-tools">
+    <button type="button" id="choose-background">上传背景图</button>
+    <label for="card-color">底色 <input type="color" id="card-color" value="#13271f"></label>
+    <button type="button" id="reset-background">恢复默认背景</button>
+    <input type="file" id="background-input" accept="image/*" hidden>
+  </div>
   <div class="edit-form">
     <label for="card-text">写下你的圣诞祝福</label>
     <textarea id="card-text" maxlength="160" rows="3" autofocus></textarea>
@@ -178,7 +198,6 @@ const wishForm = byId('wish-form');
 const flipCard = byId('flip-card');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const defaultWish = '愿你一切顺利，所愿皆成。\n平安常伴，好运常来。';
-const maxPhotos = 9;
 const tau = 2 * Math.PI;
 let sceneView;
 let scattered = false;
@@ -189,7 +208,9 @@ let importing = false;
 let flipped = false;
 let opener = browseButton;
 const decorations = [];
-const ornamentLabels = {bell:'金铃',bauble:'红球',snow:'雪花',candy:'拐杖糖',gift:'礼物'};
+const ornamentLabels = {bell:'金铃',bauble:'红球',snow:'雪花',candy:'拐杖糖',gift:'礼物',
+  bow:'丝带结',wreath:'松枝花环',star:'金星',mitten:'红手套',ginger:'姜饼人'};
+let selectedOrnament, ornamentDrag, dragPreview, suppressOrnamentClick = false;
 
 function seeded(seed) {
   return () => {
@@ -281,8 +302,13 @@ function winterArt(variant) {
 }
 
 function photoRecord(canvas, label, demo = false) {
-  return {id: String(++nextPhotoId), canvas, label, demo,
-    source: canvas.toDataURL('image/jpeg', .86), wish: defaultWish};
+  const preview = document.createElement('canvas');
+  const scale = Math.min(1,256/Math.max(canvas.width,canvas.height));
+  preview.width=Math.max(1,Math.round(canvas.width*scale));
+  preview.height=Math.max(1,Math.round(canvas.height*scale));
+  preview.getContext('2d').drawImage(canvas,0,0,preview.width,preview.height);
+  return {id:String(++nextPhotoId), canvas:preview, label, demo,
+    source:canvas.toDataURL('image/jpeg',.84), wish:defaultWish};
 }
 
 let photos = ['霜岭月夜','雪中灯火','松林冬月'].map((label, i) => photoRecord(winterArt(i), label, true));
@@ -305,7 +331,7 @@ function renderGallery(direction = 0) {
   wishForm.hidden = true;
   setFlipped(false);
   byId('flip-area').hidden = !photo;
-  byId('count').textContent = photo ? (selected + 1) + ' / ' + photos.length : '0 / 9';
+  byId('count').textContent = photo ? (selected + 1) + ' / ' + photos.length : '0 张';
   for (const id of ['flip','replace','remove','edit-wish']) byId(id).disabled = !photo;
   byId('prev').disabled = byId('next').disabled = photos.length < 2;
   if (photo) {
@@ -352,18 +378,73 @@ const undoDecor = byId('undo-decor');
 decorButton.onclick = () => {
   decorTray.hidden = !decorTray.hidden;
   decorButton.setAttribute('aria-expanded',String(!decorTray.hidden));
+  viewport.classList.toggle('decorating',!decorTray.hidden);
+  if (decorTray.hidden) selectOrnament();
 };
+function selectOrnament(type) {
+  selectedOrnament=type;
+  viewport.classList.toggle('placing',!!type);
+  decorTray.querySelectorAll('[data-ornament]').forEach(button=>
+    button.setAttribute('aria-pressed',String(button.dataset.ornament===type)));
+}
+function placeOrnament(type,location,existing) {
+  if (!location) { statusMessage('请放到树身上。'); return; }
+  if (existing) Object.assign(existing,location);
+  else decorations.push({type,...location});
+  undoDecor.disabled = false;
+  selectOrnament();
+  sceneView.updateDecorations();
+  statusMessage((existing ? '已移动' : '已挂上') + ornamentLabels[type] + ' · ' + decorations.length + ' 件装饰');
+}
+function showDragPreview(type,event) {
+  if (!dragPreview) {
+    dragPreview=document.createElement('canvas');
+    dragPreview.width=dragPreview.height=128;
+    dragPreview.className='drag-ornament';
+    dragPreview.setAttribute('aria-hidden','true');
+    drawOrnament(dragPreview.getContext('2d'),type,64,64,126);
+    document.body.append(dragPreview);
+  }
+  dragPreview.style.left=event.clientX+'px';
+  dragPreview.style.top=event.clientY+'px';
+}
+function clearDragPreview() {
+  dragPreview?.remove();
+  dragPreview=undefined;
+}
+decorTray.addEventListener('pointerdown',event=>{
+  const button=event.target.closest('[data-ornament]');
+  if (!button || !event.isPrimary || event.button!==0) return;
+  suppressOrnamentClick=false;
+  ornamentDrag={type:button.dataset.ornament,id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
+  button.setPointerCapture(event.pointerId);
+});
+decorTray.addEventListener('pointermove',event=>{
+  if (ornamentDrag?.id!==event.pointerId) return;
+  if (!ornamentDrag.moved && Math.hypot(event.clientX-ornamentDrag.x,event.clientY-ornamentDrag.y)<6) return;
+  ornamentDrag.moved=true;
+  setScattered(false);
+  showDragPreview(ornamentDrag.type,event);
+});
+decorTray.addEventListener('pointerup',event=>{
+  if (ornamentDrag?.id!==event.pointerId) return;
+  if (ornamentDrag.moved) {
+    suppressOrnamentClick=true;
+    placeOrnament(ornamentDrag.type,sceneView?.treeLocation(event));
+    setTimeout(()=>{suppressOrnamentClick=false;},0);
+  }
+  ornamentDrag=undefined;
+  clearDragPreview();
+});
+decorTray.addEventListener('lostpointercapture',()=>{ornamentDrag=undefined;clearDragPreview();});
 decorTray.addEventListener('click', event => {
   const button = event.target.closest('button[data-ornament]');
-  if (!button) return;
-  if (decorations.length >= 24) { statusMessage('最多可挂 24 件装饰，可以先撤销一件。'); return; }
+  if (!button || suppressOrnamentClick) return;
+  if (!sceneView) { statusMessage('请等 3D 圣诞树加载后再装饰。'); return; }
   const type = button.dataset.ornament;
-  const item = {type, angle:sceneView?.frontAngle() || Math.PI/2};
-  decorations.push(item);
-  undoDecor.disabled = false;
+  selectOrnament(type);
   setScattered(false);
-  sceneView?.updateDecorations();
-  statusMessage('已挂上' + ornamentLabels[type] + ' · ' + decorations.length + ' 件装饰');
+  statusMessage('已选' + ornamentLabels[type] + '。点树上想放的位置，或直接把挂件拖过去。');
 });
 undoDecor.onclick = () => {
   if (!decorations.length) return;
@@ -417,24 +498,61 @@ function drawOrnament(ctx,type,x,y,size) {
     ctx.strokeStyle='#f0dfc1';ctx.lineWidth=14;
     ctx.beginPath();ctx.moveTo(-10,36);ctx.lineTo(-10,-22);ctx.arc(7,-22,17,Math.PI,tau);ctx.stroke();
     ctx.strokeStyle='#ac3e55';ctx.lineWidth=7;ctx.setLineDash([7,11]);ctx.stroke();
-  } else {
+  } else if(type==='gift') {
     ctx.fillStyle='#9f4653';ctx.fillRect(-31,-13,62,49);
     ctx.fillStyle='#c75d63';ctx.fillRect(-35,-20,70,13);
     ctx.fillStyle='#e4bc78';ctx.fillRect(-5,-20,10,56);
     ctx.strokeStyle='#e4bc78';ctx.lineWidth=3;
     ctx.beginPath();ctx.moveTo(0,-20);ctx.bezierCurveTo(-39,-26,-17,-50,0,-20);
     ctx.bezierCurveTo(17,-50,39,-26,0,-20);ctx.stroke();
+  } else if(type==='bow') {
+    ctx.fillStyle='#b3425d';ctx.strokeStyle='#e18f93';ctx.lineWidth=2.8;
+    for(const side of [-1,1]){
+      ctx.beginPath();ctx.moveTo(0,0);
+      ctx.bezierCurveTo(47*side,-40,52*side,23,0,0);
+      ctx.lineTo(24*side,37);ctx.lineTo(10*side,31);ctx.closePath();ctx.fill();ctx.stroke();
+    }
+    ctx.fillStyle='#f0c68c';ctx.fillRect(-5,-5,10,10);
+  } else if(type==='wreath') {
+    ctx.strokeStyle='#7f9a6d';ctx.lineWidth=9;
+    ctx.beginPath();ctx.arc(0,0,26,0,tau);ctx.stroke();
+    for(let i=0;i<18;i++){
+      const a=i*tau/18;
+      ctx.fillStyle=i%3===0?'#cf6871':'#437e62';
+      ctx.beginPath();ctx.ellipse(27*Math.cos(a),27*Math.sin(a),5,8,a,0,tau);ctx.fill();
+    }
+  } else if(type==='star') {
+    ctx.fillStyle='#efcd82';ctx.strokeStyle='#fff0b9';ctx.lineWidth=2.4;
+    ctx.beginPath();
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5-Math.PI/2, r=i%2?15:39;
+      ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+    }
+    ctx.closePath();ctx.fill();ctx.stroke();
+  } else if(type==='mitten') {
+    ctx.rotate(.27);ctx.fillStyle='#b54a56';
+    ctx.beginPath();ctx.roundRect(-17,-35,36,60,17);ctx.fill();
+    ctx.beginPath();ctx.ellipse(-21,2,11,16,-.49,0,tau);ctx.fill();
+    ctx.fillStyle='#eaddbd';ctx.fillRect(-19,16,40,12);
+  } else if(type==='ginger') {
+    ctx.strokeStyle='#b58050';ctx.lineWidth=15;
+    ctx.beginPath();ctx.moveTo(-24,-2);ctx.lineTo(24,-2);
+    ctx.moveTo(-13,29);ctx.lineTo(0,9);ctx.lineTo(13,29);ctx.stroke();
+    ctx.fillStyle='#bd8753';ctx.beginPath();ctx.roundRect(-13,-12,26,42,11);ctx.fill();
+    ctx.beginPath();ctx.arc(0,-23,15,0,tau);ctx.fill();
+    ctx.fillStyle='#f8e1ba';
+    for(const [a,b] of [[-5,-25],[5,-25],[0,0],[0,10]]){ctx.beginPath();ctx.arc(a,b,2.2,0,tau);ctx.fill();}
   }
   ctx.restore();
 }
 
-async function readPhoto(file) {
+async function readLocalImage(file, maxDimension) {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
     image.src = url;
     await image.decode();
-    const scale = Math.min(1, 1120 / Math.max(image.naturalWidth, image.naturalHeight));
+    const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -442,8 +560,11 @@ async function readPhoto(file) {
     ctx.fillStyle = '#15241a';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return photoRecord(canvas, file.name);
+    return canvas;
   } finally { URL.revokeObjectURL(url); }
+}
+async function readPhoto(file) {
+  return photoRecord(await readLocalImage(file,1120),file.name);
 }
 
 function uploadMessage(message) {
@@ -451,16 +572,14 @@ function uploadMessage(message) {
   else statusMessage(message);
 }
 
-appendInput.addEventListener('change', async () => {
-  const files = [...appendInput.files];
-  appendInput.value = '';
-  if (!files.length || importing) return;
+async function addPhotos(files) {
+  if (!files.length) return;
+  if (importing) { uploadMessage('正在读取上一批照片，请稍等。'); return; }
   const onlyExamples = photos.length > 0 && photos.every(photo => photo.demo);
-  const slots = maxPhotos - (onlyExamples ? 0 : photos.length);
-  if (!slots) { uploadMessage('最多可挂 9 张照片，请先删除或替换一张。'); return; }
   importing = true;
+  uploadMessage('正在读取 ' + files.length + ' 张照片…');
   const accepted = [];
-  for (const file of files.slice(0, slots)) {
+  for (const file of files) {
     try { accepted.push(await readPhoto(file)); } catch { /* Other valid files can still be added. */ }
   }
   if (accepted.length) {
@@ -472,11 +591,30 @@ appendInput.addEventListener('change', async () => {
     if (gallery.open) renderGallery();
   }
   const notes = [];
-  if (accepted.length) notes.push('已挂上 ' + accepted.length + ' 张照片。');
-  if (files.length > slots) notes.push('树上最多可挂 9 张，超出的照片已跳过。');
-  if (accepted.length < Math.min(files.length, slots)) notes.push('有照片无法读取，请试试 JPG、PNG 或 WebP。');
+  if (accepted.length) notes.push('已挂上 ' + accepted.length + ' 张照片，树上共 ' + photos.length + ' 张。');
+  if (accepted.length < files.length) notes.push('有照片无法读取，请试试 JPG、PNG 或 WebP。');
   uploadMessage(notes.join(' '));
   importing = false;
+}
+appendInput.addEventListener('change', () => {
+  const files = [...appendInput.files];
+  appendInput.value = '';
+  void addPhotos(files);
+});
+viewport.addEventListener('dragover',event=>{
+  if (!event.dataTransfer?.types.includes('Files')) return;
+  event.preventDefault();
+  viewport.classList.add('file-over');
+  event.dataTransfer.dropEffect='copy';
+});
+viewport.addEventListener('dragleave',event=>{
+  if (!viewport.contains(event.relatedTarget)) viewport.classList.remove('file-over');
+});
+viewport.addEventListener('drop',event=>{
+  if (!event.dataTransfer?.files.length) return;
+  event.preventDefault();
+  viewport.classList.remove('file-over');
+  void addPhotos([...event.dataTransfer.files]);
 });
 
 replaceInput.addEventListener('change', async () => {
@@ -500,9 +638,8 @@ replaceInput.addEventListener('change', async () => {
 
 byId('upload').onclick = byId('add-in-gallery').onclick = () => {
   if (importing) return;
-  if (photos.length === maxPhotos && photos.some(photo => !photo.demo)) {
-    uploadMessage('最多可挂 9 张照片，请先删除或替换一张。');
-  } else appendInput.click();
+  uploadMessage('文件窗口支持多选。电脑可按住 Ctrl、Shift 或 ⌘ 选多张，也可把照片拖到树上。');
+  appendInput.click();
 };
 browseButton.onclick = () => openGallery();
 scatterButton.onclick = () => setScattered(!scattered);
@@ -583,6 +720,8 @@ let cardBackdrop;
 let cardFrame = 0;
 let editorOpener;
 let cardDraft;
+let cardBackgroundImage, cardColor;
+let backgroundRevision = 0;
 const cardSerif = getComputedStyle(document.documentElement).getPropertyValue('--serif').trim();
 
 function buildCardBackdrop() {
@@ -591,11 +730,19 @@ function buildCardBackdrop() {
   canvas.height = 1440;
   const ctx = canvas.getContext('2d',{alpha:false});
   const dark = ctx.createRadialGradient(548,574,35,530,653,863);
-  dark.addColorStop(0,'#263e32');
-  dark.addColorStop(.64,'#13271f');
+  dark.addColorStop(0,cardColor || '#263e32');
+  dark.addColorStop(.64,cardColor || '#13271f');
   dark.addColorStop(1,'#07100e');
   ctx.fillStyle = dark;
   ctx.fillRect(0,0,1080,1440);
+  if (cardBackgroundImage) {
+    const image=cardBackgroundImage;
+    const scale=Math.max(1080/image.width,1440/image.height);
+    const w=image.width*scale,h=image.height*scale;
+    ctx.drawImage(image,(1080-w)/2,(1440-h)/2,w,h);
+    ctx.fillStyle='#0a141085';
+    ctx.fillRect(0,0,1080,1440);
+  }
   const random = seeded(14122026);
   for (let i=0;i<640;i++) {
     const d=.6+random()**5*4;
@@ -716,6 +863,42 @@ editorText.addEventListener('input',()=>{
   cardStatus.textContent='';
   if(!cardFrame)cardFrame=requestAnimationFrame(paintCard);
 });
+function updateBackground(message) {
+  cardBackdrop=undefined;
+  cardStatus.textContent=message;
+  if(!cardFrame)cardFrame=requestAnimationFrame(paintCard);
+}
+const backgroundInput=byId('background-input');
+const colorInput=byId('card-color');
+byId('choose-background').onclick=()=>backgroundInput.click();
+backgroundInput.addEventListener('change',async()=>{
+  const file=backgroundInput.files[0];
+  backgroundInput.value='';
+  if(!file)return;
+  const revision=++backgroundRevision;
+  try {
+    const image=await readLocalImage(file,1850);
+    if(revision!==backgroundRevision)return;
+    cardBackgroundImage=image;
+    cardColor=undefined;
+    colorInput.value='#13271f';
+    updateBackground('已换成你的背景图。');
+  } catch {
+    if(revision===backgroundRevision)cardStatus.textContent='这张背景图无法读取，请试试 JPG、PNG 或 WebP。';
+  }
+});
+colorInput.addEventListener('input',()=>{
+  backgroundRevision++;
+  cardBackgroundImage=undefined;
+  cardColor=colorInput.value;
+  updateBackground('已更新底色。');
+});
+byId('reset-background').onclick=()=>{
+  backgroundRevision++;
+  cardBackgroundImage=cardColor=undefined;
+  colorInput.value='#13271f';
+  updateBackground('已恢复默认背景。');
+};
 byId('download-card').onclick=()=>{
   const button=byId('download-card');
   if(cardFrame)cancelAnimationFrame(cardFrame);
@@ -755,7 +938,8 @@ document.addEventListener('keydown', event => {
 viewport.addEventListener('keydown', event => {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
-    openGallery(undefined, viewport);
+    if (selectedOrnament && sceneView) placeOrnament(selectedOrnament,sceneView.keyboardLocation());
+    else openGallery(undefined, viewport);
   }
 });
 
@@ -818,6 +1002,12 @@ function makeScene(T) {
   tree.add(photosGroup);
   const decorGroup = new T.Group();
   tree.add(decorGroup);
+  const decorationSurface = new T.Mesh(
+    new T.ConeGeometry(1.84,treeHeight+.29,64,1,true),
+    new T.MeshBasicMaterial({visible:false})
+  );
+  decorationSurface.position.y=ground+(treeHeight+.29)/2;
+  tree.add(decorationSurface);
   const raycaster = new T.Raycaster();
   const mouse = new T.Vector2();
   const smallDevice = matchMedia('(max-width: 560px)').matches;
@@ -997,13 +1187,15 @@ function makeScene(T) {
       mesh.material.map.dispose();
       mesh.material.dispose();
     }
+    const photoScale = Math.min(1,Math.max(.4,Math.sqrt(10/Math.max(1,photos.length))));
     photos.forEach((photo, index) => {
-      const fraction = photos.length === 1 ? .48 : .18 + index / (photos.length - 1) * .62;
+      const fraction = photo.demo && photos.length===3 ? .18+index*.31 : .10+((index*.381966+.46)%1)*.73;
       const a = .75 + index * Math.PI * (3 - Math.sqrt(5));
       const radius = radiusAt(fraction) + .13;
       const mat = new T.MeshBasicMaterial({map:printTexture(photo), transparent:true, alphaTest:.12, side:T.DoubleSide});
       const mesh = new T.Mesh(photoGeometry, mat);
       mesh.position.set(radius*Math.cos(a),ground + fraction*treeHeight,radius*Math.sin(a));
+      mesh.scale.setScalar(photoScale);
       mesh.userData = {id:photo.id, a, fraction};
       mesh.renderOrder = 2;
       photosGroup.add(mesh);
@@ -1035,16 +1227,16 @@ function makeScene(T) {
       decorGroup.remove(sprite);
       sprite.material.dispose();
     }
-    decorations.forEach(({type,angle},index)=>{
-      const fraction=.11 + ((index * .381966 + .12)%1) * .73;
-      const a=angle + Math.sin(index*2.4)*1.12;
-      const radius=radiusAt(fraction)+.19;
+    decorations.forEach((item,index)=>{
+      const {type,angle,fraction}=item;
+      const radius=radiusAt(fraction)+.14;
       const material=new T.SpriteMaterial({map:ornamentTexture(type),transparent:true,depthWrite:false});
       const sprite=new T.Sprite(material);
-      sprite.position.set(radius*Math.cos(a),ground+fraction*treeHeight,radius*Math.sin(a));
+      sprite.position.set(radius*Math.cos(angle),ground+fraction*treeHeight,radius*Math.sin(angle));
       sprite.scale.set(.56,.56,1);
       sprite.userData.y=sprite.position.y;
       sprite.userData.phase=index*2.4;
+      sprite.userData.ornament=item;
       sprite.renderOrder=3;
       decorGroup.add(sprite);
     });
@@ -1072,7 +1264,9 @@ function makeScene(T) {
     if (!reduced.matches) elapsed += dt;
     const desired = scattered ? 1 : 0;
     blend = reduced.matches ? desired : T.MathUtils.damp(blend, desired, 6.5, dt);
-    if (!drag && !gallery.open && !reduced.matches) targetAngle += dt * (scattered ? .075 : .13);
+    if (!drag && !ornamentDrag?.moved && !selectedOrnament && !gallery.open && !cardEditor.open && !reduced.matches) {
+      targetAngle += dt * (scattered ? .075 : .13);
+    }
     orbitAngle = reduced.matches ? targetAngle : T.MathUtils.damp(orbitAngle,targetAngle,10,dt);
     tree.rotation.y = orbitAngle;
     for (const uniforms of mats) {
@@ -1100,21 +1294,40 @@ function makeScene(T) {
 
   function wake() { if (!frame && !document.hidden) frame = requestAnimationFrame(render); }
   function rotate(delta) { targetAngle += delta; wake(); }
-  function hitPhoto(event) {
-    if (blend >= .35) return;
+  function aim(event) {
     const bounds = viewport.getBoundingClientRect();
+    if (event.clientX<bounds.left || event.clientX>bounds.right ||
+        event.clientY<bounds.top || event.clientY>bounds.bottom) return false;
     mouse.set((event.clientX-bounds.left)/bounds.width*2-1,1-(event.clientY-bounds.top)/bounds.height*2);
     raycaster.setFromCamera(mouse,camera);
+    return true;
+  }
+  function treeLocation(event) {
+    if (!aim(event)) return;
+    tree.updateMatrixWorld(true);
+    const hit=raycaster.intersectObject(decorationSurface,false)[0];
+    if (!hit) return;
+    const p=tree.worldToLocal(hit.point.clone());
+    return {fraction:T.MathUtils.clamp((p.y-ground)/treeHeight,.025,.98),angle:Math.atan2(p.z,p.x)};
+  }
+  function hitOrnament(event) {
+    if (blend>=.42 || !aim(event)) return;
+    return raycaster.intersectObjects(decorGroup.children,false)[0]?.object.userData.ornament;
+  }
+  function hitPhoto(event) {
+    if (blend>=.35 || !aim(event)) return;
     return raycaster.intersectObjects(photosGroup.children,false)[0]?.object.userData.id;
   }
   viewport.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
-    drag = {id:event.pointerId,startX:event.clientX,startY:event.clientY,previous:event.clientX,moved:false};
+    drag = {id:event.pointerId,startX:event.clientX,startY:event.clientY,previous:event.clientX,moved:false,
+      existing:selectedOrnament ? undefined : hitOrnament(event)};
     viewport.setPointerCapture(event.pointerId);
   });
   viewport.addEventListener('pointermove', event => {
     if (drag?.id !== event.pointerId) {
-      if (event.pointerType === 'mouse') viewport.style.cursor = hitPhoto(event) ? 'pointer' : '';
+      if (event.pointerType === 'mouse') viewport.style.cursor = selectedOrnament ? 'crosshair' :
+        hitOrnament(event) ? 'grab' : hitPhoto(event) ? 'pointer' : '';
       return;
     }
     const x = event.clientX;
@@ -1123,19 +1336,29 @@ function makeScene(T) {
       viewport.style.cursor = '';
       viewport.classList.add('dragging');
     }
-    if (drag.moved) rotate((x-drag.previous)*.009);
+    if (drag.moved && (drag.existing || selectedOrnament)) {
+      showDragPreview(drag.existing?.type || selectedOrnament,event);
+    } else if (drag.moved) rotate((x-drag.previous)*.009);
     drag.previous = x;
   });
   viewport.addEventListener('pointerup', event => {
     if (drag?.id !== event.pointerId) return;
-    const id = !drag.moved && hitPhoto(event);
-    if (id) openGallery(id,viewport);
+    if (drag.moved && drag.existing) {
+      placeOrnament(drag.existing.type,treeLocation(event),drag.existing);
+    } else if (selectedOrnament) {
+      placeOrnament(selectedOrnament,treeLocation(event));
+    } else {
+      const id = !drag.moved && hitPhoto(event);
+      if (id) openGallery(id,viewport);
+    }
     drag = undefined;
     viewport.classList.remove('dragging');
+    clearDragPreview();
   });
   viewport.addEventListener('lostpointercapture', () => {
     drag = undefined;
     viewport.classList.remove('dragging');
+    clearDragPreview();
   });
   renderer.domElement.addEventListener('webglcontextlost', () => statusMessage('3D 画面暂时中断，照片仍可翻阅。'));
   renderer.domElement.addEventListener('webglcontextrestored', wake);
@@ -1146,8 +1369,9 @@ function makeScene(T) {
   sizeCanvas();
   updatePhotos();
   updateDecorations();
-  return {rotate,updatePhotos,updateDecorations,wake,
-    frontAngle:()=>orbitAngle+Math.PI/2,
+  return {rotate,updatePhotos,updateDecorations,treeLocation,wake,
+    keyboardLocation:()=>({angle:orbitAngle+Math.PI/2 + Math.sin(decorations.length*2.4)*.9,
+      fraction:.18 + ((decorations.length*.381966+.35)%1)*.65}),
     setTracking(active){cameraActive=active;sizeCanvas();}};
 }
 
