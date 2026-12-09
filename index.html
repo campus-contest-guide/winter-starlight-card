@@ -1174,10 +1174,12 @@ const cameraButton = byId('camera');
 const handPreview = byId('hand-preview');
 const handFeedback = byId('hand-feedback');
 const galleryHand = byId('gallery-hand');
-const handHint = '拇指碰食指打开照片，左右挥手翻面。张开手掌散开，握拳聚拢。';
+const handHint = '比 OK 打开照片，张手散开，握拳聚拢。看照片时张开手掌横挥翻面。';
 let stream, tracker, cameraRun = 0, cameraFrame;
 let handState, handStateStarted, sameGestureFrames, gestureLatch, swipeAnchor;
 let lastSwipe = -Infinity, lastHand = -Infinity, mediaTime = -1;
+let gestureContext, lastHandPosition;
+let pinchArmed = true;
 let trackingTask;
 
 function handMessage(message) {
@@ -1245,25 +1247,39 @@ function distance(a,b) {
 function classify(points) {
   const palm = distance(points[0],points[9]);
   if (palm < .015) return '';
-  const stretch = [8,12,16,20].map(tip => distance(points[tip],points[0]) >
-    distance(points[tip-2],points[0]) + palm*.145);
+  const fingers = [8,12,16,20].map(tip => ({
+    extension: (distance(points[tip],points[0])-distance(points[tip-2],points[0]))/palm,
+    curl: distance(points[tip],points[tip-3])/palm
+  }));
   const tipGap = distance(points[4],points[8])/palm;
-  if (tipGap < .32 && (stretch.some(Boolean) ||
-      distance(points[8],points[0]) > palm*1.45)) return 'pinch';
-  if (stretch.filter(Boolean).length >= 3 && tipGap > .48) return 'open';
-  if (stretch.every(value => !value) && distance(points[8],points[0]) < palm*1.45) return 'fist';
+  const middleAndRingExtended = fingers[1].extension > .18 && fingers[2].extension > .18;
+  const indexOnly = distance(points[4],points[12]) > palm*.37 &&
+    distance(points[4],points[16]) > palm*.37;
+  if (tipGap < .28 && middleAndRingExtended && indexOnly) return 'pinch';
+  if (tipGap > .53 && fingers.every(finger => finger.extension > .16)) return 'open';
+  if (fingers.every(finger => finger.extension < -.035 && finger.curl < .86)) return 'fist';
   return '';
 }
 
 function onHands(results) {
-  if (!stream || cardEditor.open) return;
+  if (!stream) return;
   const now = performance.now();
+  const context = cardEditor.open ? 'editor' : gallery.open ? 'photo' : 'tree';
+  if (context !== gestureContext) {
+    if (gestureContext) pinchArmed = false;
+    gestureContext = context;
+    swipeAnchor = lastHandPosition = undefined;
+    handState = gestureLatch = '';
+    sameGestureFrames = 0;
+  }
+  if (context === 'editor') return;
   const points = results.multiHandLandmarks?.[0];
   if (!points) {
-    swipeAnchor = undefined;
+    swipeAnchor = lastHandPosition = undefined;
     if (now-lastHand > 165) {
       handState = gestureLatch = '';
       sameGestureFrames = 0;
+      if (context === 'tree') pinchArmed = true;
       handMessage('把手放进画面');
     }
     return;
@@ -1271,50 +1287,58 @@ function onHands(results) {
   lastHand = now;
   const state = classify(points);
   const x = 1-points[9].x;
-  if (!swipeAnchor || now-swipeAnchor.time > 260) swipeAnchor = {x,time:now};
-  const delta = x-swipeAnchor.x;
-  if (state !== 'pinch' && Math.abs(delta) > .12 && now-lastSwipe > 295) {
-    const direction = Math.sign(delta);
-    if (gallery.open && wishForm.hidden) {
-      setFlipped(!flipped);
-      galleryHand.textContent = flipped ? '已翻到祝福 · 再挥一次翻回照片' : '已翻回照片 · 再挥一次翻看祝福';
-    } else if (!scattered) {
-      sceneView?.rotate(direction*.82);
-      handMessage(direction > 0 ? '已向右转动' : '已向左转动');
+  const y = points[9].y;
+  const moving = lastHandPosition && Math.hypot(x-lastHandPosition.x,y-lastHandPosition.y) > .048;
+  lastHandPosition = {x,y};
+  if (state === 'open' && (context === 'photo' ? wishForm.hidden : !scattered)) {
+    if (!swipeAnchor || now-swipeAnchor.time > 290) swipeAnchor = {x,y,time:now};
+    const delta = x-swipeAnchor.x;
+    if (Math.abs(delta) > .125 && Math.abs(delta) > Math.abs(y-swipeAnchor.y)*1.55 && now-lastSwipe > 355) {
+      if (context === 'photo') {
+        setFlipped(!flipped);
+        galleryHand.textContent = flipped ? '已翻到祝福 · 再挥一次翻回照片' : '已翻回照片 · 再挥一次翻看祝福';
+      } else {
+        sceneView?.rotate(Math.sign(delta)*.82);
+        handMessage(delta > 0 ? '已向右转动' : '已向左转动');
+      }
+      lastSwipe = now;
+      swipeAnchor = {x,y,time:now};
+      handState = '';
+      sameGestureFrames = 0;
+      return;
     }
-    lastSwipe = now;
-    swipeAnchor = {x,time:now};
-    handState = state;
-    handStateStarted = now;
-    sameGestureFrames = 1;
-    return;
+  } else {
+    swipeAnchor = undefined;
   }
-  if (state !== handState) {
+  if (context === 'photo') return;
+  if (state !== handState || moving) {
     handState = state;
     handStateStarted = now;
     sameGestureFrames = 1;
-    if (!gestureLatch && !state) handMessage('已看到手');
+    if (!gestureLatch && !state) handMessage('手势未确认');
     return;
   }
   sameGestureFrames++;
   const held = now-handStateStarted;
+  if (state !== 'pinch' && held > 80) pinchArmed = true;
   if (!state) {
     if (held > 100) {
       gestureLatch = '';
-      if (now-lastSwipe > 380) handMessage('已看到手');
+      if (now-lastSwipe > 380) handMessage('手势未确认');
     }
     return;
   }
   if (state === gestureLatch || sameGestureFrames < 2 ||
-      held < (state === 'pinch' ? 36 : 55) || now-lastSwipe < 165) return;
+      held < (state === 'pinch' ? 60 : 75) || now-lastSwipe < 190) return;
   gestureLatch = state;
   if (state === 'pinch') {
-    if (!gallery.open && photos.length) {
-      handMessage('捏合 · 打开照片');
+    if (pinchArmed && photos.length) {
+      pinchArmed = false;
+      handMessage('OK · 打开照片');
       openGallery(undefined,cameraButton);
-      galleryHand.textContent = '松开手指，向左或向右挥一下，翻看祝福。';
+      galleryHand.textContent = '张开手掌，向左或向右横挥一下，翻看祝福。';
     }
-  } else if (!gallery.open) {
+  } else if ((state === 'open') !== scattered) {
     setScattered(state === 'open');
     handMessage(state === 'open' ? '张手 · 散开' : '握拳 · 聚拢');
   }
@@ -1328,7 +1352,8 @@ function stopCamera(message = '拖动旋转 · 点击树上的照片') {
   stream = undefined;
   video.srcObject = null;
   handState = gestureLatch = '';
-  swipeAnchor = undefined;
+  swipeAnchor = lastHandPosition = gestureContext = undefined;
+  pinchArmed = true;
   lastHand = lastSwipe = -Infinity;
   sameGestureFrames = 0;
   mediaTime = -1;
@@ -1409,7 +1434,7 @@ cameraButton.onclick = async () => {
     statusMessage(handHint);
     handMessage('把手放进画面');
     galleryHand.hidden = false;
-    galleryHand.textContent = '向左或向右挥一下，就能翻面。';
+    galleryHand.textContent = '张开手掌，向左或向右横挥一下，就能翻面。';
     queueCameraFrame(run);
   } catch {
     if (run === cameraRun) stopCamera('手势模型暂时无法加载。拖动、翻阅和键盘操作仍可使用。');
