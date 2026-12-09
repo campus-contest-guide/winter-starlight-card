@@ -88,10 +88,9 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 .card-editor .edit-actions{justify-content:center}
 .card-editor .edit-form{max-width:370px}
 .tree-export-image{display:block;width:auto;max-width:100%;height:min(57svh,510px);margin:0 auto 14px;border:1px solid #b796625c;object-fit:contain}
-.room-status{margin:0;color:var(--gold);font-size:13px}
-.room-link{width:100%;font:14px system-ui,sans-serif;padding:11px;border:1px solid var(--line);border-radius:7px;background:#07150f;color:var(--ink);margin:12px 0}
-.room-note{color:var(--muted);line-height:1.7;text-align:left}
-.room-check{display:inline-block;margin-top:8px;color:var(--gold);font-size:14px;text-underline-offset:3px}
+.creation-link{width:100%;font:14px system-ui,sans-serif;padding:11px;border:1px solid var(--line);border-radius:7px;background:#07150f;color:var(--ink);margin:12px 0}
+.creation-note{color:var(--muted);line-height:1.7;text-align:left}
+body[data-view-only] :is(#upload,#decorate,#decor-tray,#write-card,.gallery-edit){display:none!important}
 .gallery #make-tree-gif{color:#261c10;background:#dfc28b;border-color:#dfc28b}
 .gallery #make-tree-gif:hover:not(:disabled){color:#261c10;background:#f4d8a3;border-color:#f4d8a3}
 .edit-form{margin:10px auto 0;text-align:left}
@@ -140,11 +139,10 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
       <button type="button" id="undo-decor" disabled>撤销上一件</button>
     </div>
     <p id="status" role="status">拖动旋转 · 点击树上的照片</p>
-    <p class="room-status" id="room-state" role="status" hidden></p>
     <div class="buttons">
       <button class="card-entry" id="write-card" type="button">写一张贺卡</button>
       <button class="card-entry" id="save-tree" type="button">保存树图</button>
-      <button class="card-entry" id="share-room" type="button">邀请一起装饰</button>
+      <button class="card-entry" id="share-creation" type="button">分享作品</button>
     </div>
   </footer>
 </main>
@@ -224,20 +222,19 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
   </div>
   <p class="gallery-message" id="tree-export-message" role="status"></p>
 </dialog>
-<dialog class="gallery" id="room-dialog" aria-labelledby="room-title">
+<dialog class="gallery" id="creation-dialog" aria-labelledby="creation-title">
   <div class="gallery-head">
     <span class="gallery-count"></span>
-    <h2 id="room-title">一起装饰圣诞树</h2>
-    <button type="button" id="close-room-dialog" class="close" aria-label="关闭共创邀请" autofocus>×</button>
+    <h2 id="creation-title">分享这棵圣诞树</h2>
+    <button type="button" id="close-creation-dialog" class="close" aria-label="关闭作品分享" autofocus>×</button>
   </div>
-  <p class="room-note">创建后，树上的照片、照片祝福和挂件会保存到共创房间。拿到链接的人都可以查看和编辑，同一棵树的改动会同步到大家的页面。</p>
-  <input class="room-link" id="room-link" type="url" aria-label="共创链接" readonly hidden>
+  <p class="creation-note">链接会带上现在的挂件、照片缩略图和祝福。朋友打开后可以转动树、翻阅照片。以后修改作品，可以重新生成一条链接。</p>
+  <input class="creation-link" id="creation-link" type="url" aria-label="作品链接" readonly hidden>
   <div class="buttons">
-    <button type="button" id="create-room">创建共创链接</button>
-    <button type="button" id="copy-room" hidden>复制共创链接</button>
+    <button type="button" id="create-creation-link">生成作品链接</button>
+    <button type="button" id="copy-creation-link" hidden>复制作品链接</button>
   </div>
-  <p class="gallery-message" id="room-message" role="status"></p>
-  <a class="room-check" id="room-check" href="https://winter-starlight-rooms.spiffy-charm-0074.chatgpt.site/health" target="_blank" rel="noopener noreferrer" hidden>检查共创连接</a>
+  <p class="gallery-message" id="creation-message" role="status"></p>
 </dialog>
 <script>
 'use strict';
@@ -654,11 +651,9 @@ function placeOrnament(type,location,existing) {
   if (!location) { statusMessage('请放到树身上。'); return; }
   if (existing) {
     Object.assign(existing,location);
-    enqueueRoomOps([{action:'move',id:existing.id,value:location}]);
   } else {
     const ornament={id:crypto.randomUUID(),type,...location};
     decorations.push(ornament);
-    enqueueRoomOps([ornamentPut(ornament)]);
   }
   undoDecor.disabled = false;
   selectOrnament();
@@ -718,7 +713,6 @@ decorTray.addEventListener('click', event => {
 undoDecor.onclick = () => {
   if (!decorations.length) return;
   const removed = decorations.pop();
-  enqueueRoomOps([{action:'remove',id:removed.id}]);
   undoDecor.disabled = !decorations.length;
   sceneView?.updateDecorations();
   statusMessage('已取下' + ornamentLabels[removed.type]);
@@ -853,11 +847,9 @@ async function addPhotos(files) {
     try { accepted.push(await readPhoto(file)); } catch { /* Other valid files can still be added. */ }
   }
   if (accepted.length) {
-    const removed=onlyExamples?photos.map(photo=>({action:'remove',id:photo.id})):[];
     if (onlyExamples) photos = photos.filter(photo => !photo.demo);
     selected = photos.length;
     photos.push(...accepted);
-    enqueueRoomOps([...removed,...accepted.map(photoPut)]);
     sceneView?.updatePhotos();
     setScattered(false);
     if (gallery.open) renderGallery();
@@ -900,7 +892,6 @@ replaceInput.addEventListener('change', async () => {
     const index = photos.findIndex(photo => photo.id === id);
     if (index < 0) return;
     photos[index] = {...replacement, id, wish:photos[index].wish};
-    enqueueRoomOps([photoPut(photos[index])]);
     sceneView?.updatePhotos();
     if (gallery.open) renderGallery();
     uploadMessage('照片已替换。');
@@ -955,7 +946,6 @@ byId('replace').onclick = () => {
 };
 byId('remove').onclick = () => {
   if (!currentPhoto() || importing) return;
-  enqueueRoomOps([{action:'remove',id:currentPhoto().id}]);
   photos.splice(selected, 1);
   selected = Math.max(0, Math.min(selected, photos.length - 1));
   sceneView?.updatePhotos();
@@ -976,7 +966,6 @@ function saveWish(photo) {
   byId('wish').textContent = photo.wish;
   wishForm.hidden = true;
   setFlipped(true);
-  enqueueRoomOps([{action:'wish',id:photo.id,value:{wish:photo.wish}}]);
 }
 wishForm.addEventListener('submit', event => {
   event.preventDefault();
@@ -1217,7 +1206,7 @@ byId('download-card').onclick=()=>{
   }
 };
 document.addEventListener('keydown', event => {
-  if (cardEditor.open || treeExport.open || photoOnly.open || byId('room-dialog').open || !['ArrowLeft','ArrowRight'].includes(event.key) || event.altKey || event.metaKey ||
+  if (cardEditor.open || treeExport.open || photoOnly.open || byId('creation-dialog').open || !['ArrowLeft','ArrowRight'].includes(event.key) || event.altKey || event.metaKey ||
       event.ctrlKey || event.target.matches('input,textarea,[contenteditable="true"]')) return;
   const direction = event.key === 'ArrowRight' ? 1 : -1;
   if (gallery.open) {
@@ -1733,7 +1722,7 @@ async function startScene() {
     const T = await withDeadline(import(sources[0]),4500)
       .catch(() => withDeadline(import(sources[1]),8500));
     sceneView = makeScene(T);
-    if (room?.initialAngle!==undefined) sceneView.setAngle(room.initialAngle);
+    if (creationAngle!==undefined) sceneView.setAngle(creationAngle);
     if (stream) sceneView.setTracking(true);
   } catch {
     statusMessage('3D 画面暂时无法启动，仍可上传和翻阅照片。');
@@ -1839,7 +1828,7 @@ function classify(points) {
 function onHands(results) {
   if (!stream) return;
   const now = performance.now();
-  const context = cardEditor.open || treeExport.open || byId('room-dialog').open ? 'editor'
+  const context = cardEditor.open || treeExport.open || byId('creation-dialog').open ? 'editor'
     : photoOnly.open ? 'bare' : gallery.open ? 'photo' : 'tree';
   if (context !== gestureContext) {
     if (gestureContext) pinchArmed = false;
@@ -2031,246 +2020,161 @@ cameraButton.onclick = async () => {
 };
 addEventListener('pagehide', () => stopCamera());
 
-const roomApi='https://winter-starlight-rooms.spiffy-charm-0074.chatgpt.site/api/rooms/';
-const roomIdPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const roomDialog=byId('room-dialog');
-const roomMessage=byId('room-message');
-const roomStatus=byId('room-state');
-const roomLink=byId('room-link');
-const createRoomButton=byId('create-room');
-const copyRoomButton=byId('copy-room');
-const roomCheck=byId('room-check');
-let room, roomTimer;
+const creationDialog=byId('creation-dialog');
+const creationInput=byId('creation-link');
+const creationMessage=byId('creation-message');
+const creationButton=byId('create-creation-link');
+const copyCreationButton=byId('copy-creation-link');
+const creationBase='https://campus-contest-guide.github.io/winter-starlight-card/';
+const preferredLinkLength=32000;
+const maximumLinkLength=1500000;
+let creationAngle;
 
-function ornamentPut(item) {
-  return {action:'put',kind:'ornament',id:item.id,value:{type:item.type,angle:item.angle,fraction:item.fraction}};
+function base64Url(value) {
+  return value.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
-function photoPut(photo) {
-  return {action:'put',kind:'photo',id:photo.id,value:photo.demo
-    ? {demo:photo.demoIndex,wish:photo.wish}
-    : {image:photo.source.length>610000?photo.canvas.toDataURL('image/jpeg',.83):photo.source,
-      asset:photo.asset,wish:photo.wish}};
+function restoreBase64(value) {
+  const padded=value.replace(/-/g,'+').replace(/_/g,'/');
+  return padded.padEnd(Math.ceil(padded.length/4)*4,'=');
 }
-function makeBatches(operations) {
-  const batches=[];
-  let ops=[], size=0;
-  for (const operation of operations) {
-    const bytes=JSON.stringify(operation).length* (operation.value?.image ? 1.01 : 3);
-    if (ops.length && (ops.length===20 || size+bytes>820000)) {
-      batches.push({batch:crypto.randomUUID(),ops});
-      ops=[];size=0;
-    }
-    ops.push(operation);
-    size+=bytes;
-  }
-  if (ops.length) batches.push({batch:crypto.randomUUID(),ops});
-  return batches;
+function textToken(value) {
+  const bytes=new TextEncoder().encode(value);
+  let binary='';
+  for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return base64Url(btoa(binary));
 }
-async function roomRequest(id,options={},path='') {
-  let response;
-  for (let attempt=0;attempt<2;attempt++) {
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),attempt?12000:8500);
-    try {
-      response=await fetch(roomApi+id+path,{...options,cache:'no-store',credentials:'omit',signal:controller.signal});
-      break;
-    } catch {
-      if (attempt) {
-        const error=new Error('当前浏览器连不上共创服务。可点「检查共创连接」。');
-        error.connection=true;
-        throw error;
-      }
-      await new Promise(resolve=>setTimeout(resolve,380));
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  if (!response.ok) {
-    const body=await response.json().catch(()=>null);
-    const error=new Error(body?.error||'无法连接共创房间。');
-    error.status=response.status;
-    throw error;
-  }
-  return response;
-}
-function writeBatch(id,batch) {
-  return roomRequest(id,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(batch)});
-}
-function setRoomStatus(message) {
-  roomStatus.hidden=!message;
-  roomStatus.textContent=message;
-}
-function holdInitialControls(value) {
-  for (const id of ['upload','browse','decorate','save-tree']) byId(id).disabled=value;
-}
-function enqueueRoomOps(operations) {
-  if (!room?.ready || !operations.length) return;
-  room.pending.push(...makeBatches(operations));
-  setRoomStatus('共创房间 · 正在同步…');
-  void syncRoom();
+function tokenText(value) {
+  const binary=atob(restoreBase64(value));
+  return new TextDecoder().decode(Uint8Array.from(binary,character=>character.charCodeAt(0)));
 }
 
-function redecorated(entry) {
-  return {id:entry.id,type:entry.type,angle:entry.angle,fraction:entry.fraction};
-}
-async function sharedPhoto(entry,id,cached) {
-  const demo=Number.isInteger(entry.demo);
-  if (cached && cached.asset===entry.asset && cached.demoIndex===entry.demo) return {...cached,wish:entry.wish};
-  if (demo) {
-    const picture=photoRecord(winterArt(entry.demo),winterLabels[entry.demo],true);
-    return {...picture,id:entry.id,asset:null,demoIndex:entry.demo,wish:entry.wish};
+function thumbnailToken(photo,edge,quality,scratch) {
+  const source=photo.canvas;
+  const ratio=Math.min(1,edge/Math.max(source.width,source.height));
+  scratch.width=Math.max(1,Math.round(source.width*ratio));
+  scratch.height=Math.max(1,Math.round(source.height*ratio));
+  scratch.getContext('2d',{alpha:false}).drawImage(source,0,0,scratch.width,scratch.height);
+  let encoded=scratch.toDataURL('image/webp',quality);
+  let format='w';
+  if(!encoded.startsWith('data:image/webp;')){
+    format='j';
+    encoded=scratch.toDataURL('image/jpeg',quality);
   }
-  const image=await roomRequest(id,{},'/photos/'+entry.id+'/'+entry.asset);
-  const canvas=await readLocalImage(await image.blob(),1120);
-  return {...photoRecord(canvas,'共享照片'),id:entry.id,asset:entry.asset,wish:entry.wish};
+  return format+base64Url(encoded.slice(encoded.indexOf(',')+1));
 }
-function busyDecorating() {
-  return Boolean(importing || ornamentDrag || sceneView?.isDragging() || !wishForm.hidden);
+
+function buildCreationUrl() {
+  const uploaded=photos.filter(photo=>!photo.demo);
+  const details={
+    a:Math.round((sceneView?.currentAngle()||0)*1000)/1000,
+    i:selected,
+    d:decorations.map(({type,angle,fraction})=>[type,Math.round(angle*10000)/10000,Math.round(fraction*10000)/10000]),
+    p:photos.map(photo=>[photo.demo?photo.demoIndex:null,photo.wish===defaultWish?'':photo.wish])
+  };
+  const prefix=creationBase+'#tree=1.'+textToken(JSON.stringify(details));
+  const scratch=document.createElement('canvas');
+  let url=prefix;
+  for (const [edge,quality] of [[256,.79],[190,.71],[140,.64],[101,.56],[72,.50]]) {
+    const images=uploaded.map(photo=>thumbnailToken(photo,edge,quality,scratch));
+    url=prefix+(images.length?'.'+images.join('.'):'');
+    if(url.length<=preferredLinkLength)break;
+  }
+  if(url.length>maximumLinkLength)throw Error('照片太多，已经超出浏览器可打开的链接长度。');
+  return url;
 }
-async function applySharedTree(state,session) {
-  const oldPhotos=new Map(photos.map(photo=>[photo.id,photo]));
-  const records=state.items.filter(item=>item.kind==='photo');
-  const newPhotos=[];
-  for (let i=0;i<records.length;i+=5) {
-    const group=records.slice(i,i+5);
-    newPhotos.push(...await Promise.all(group.map(entry=>sharedPhoto(entry,session.id,oldPhotos.get(entry.id)))));
-  }
-  if (session!==room || session.pending.length || busyDecorating()) return;
-  const newDecorations=state.items.filter(item=>item.kind==='ornament').map(redecorated);
-  const photoVisualChanged=photos.length!==newPhotos.length ||
-    photos.some((photo,i)=>photo.id!==newPhotos[i].id || photo.asset!==newPhotos[i].asset);
-  const current=currentPhoto();
-  const selectedIndex=newPhotos.findIndex(photo=>photo.id===current?.id);
-  selected=selectedIndex<0?Math.min(selected,Math.max(0,newPhotos.length-1)):selectedIndex;
-  photos=newPhotos;
-  if (photoOnly.open) {
-    const visible=photos.find(photo=>photo.id===barePhotoId&&!photo.demo)||photos.find(photo=>!photo.demo);
-    if (!visible) photoOnly.close();
-    else if (visible.id!==barePhotoId||photoOnlyImage.src!==visible.source) showBarePhoto(visible);
-  }
-  if (photoVisualChanged) sceneView?.updatePhotos();
-  if (JSON.stringify(decorations)!==JSON.stringify(newDecorations)) {
-    decorations.splice(0,decorations.length,...newDecorations);
-    undoDecor.disabled=!decorations.length;
-    sceneView?.updateDecorations();
-  }
-  if (gallery.open && photoVisualChanged) {
-    const previousFlip=flipped;
-    renderGallery();
-    if (selectedIndex>=0) setFlipped(previousFlip);
-  } else if (gallery.open && current?.wish!==currentPhoto()?.wish) {
-    byId('wish').textContent=currentPhoto()?.wish||'';
-  }
-  if (!session.ready) {
-    session.ready=true;
-    session.initialAngle=state.angle;
-    sceneView?.setAngle(state.angle);
-    holdInitialControls(false);
-  }
-  session.revision=state.revision;
+
+function checkCreation(details,images) {
+  const {a,i,d,p}=details||{};
+  if (!Number.isFinite(a)||Math.abs(a)>7||!Number.isInteger(i)||i<0||
+      !Array.isArray(d)||!Array.isArray(p)||i>=Math.max(1,p.length) ||
+      d.some(item=>!Array.isArray(item)||!Object.hasOwn(ornamentLabels,item[0])||
+        !Number.isFinite(item[1])||Math.abs(item[1])>7||!Number.isFinite(item[2])||item[2]<0||item[2]>1)||
+      p.some(item=>!Array.isArray(item)||!(item[0]===null||(Number.isInteger(item[0])&&item[0]>=0&&item[0]<=2))||
+        typeof item[1]!=='string'||item[1].length>160)||
+      p.filter(item=>item[0]===null).length!==images.length||
+      images.some(image=>image.length>120000||!(/^[jw][A-Za-z0-9_-]+$/.test(image))))throw Error('无效的作品链接。');
 }
-function roomUrl(id) {
-  return 'https://campus-contest-guide.github.io/winter-starlight-card/#room='+id;
+
+async function expandThumbnail(token) {
+  const source='data:image/'+(token[0]==='w'?'webp':'jpeg')+';base64,'+restoreBase64(token.slice(1));
+  const image=new Image();
+  image.src=source;
+  await image.decode();
+  const canvas=document.createElement('canvas');
+  const ratio=Math.min(1,256/Math.max(image.naturalWidth,image.naturalHeight));
+  canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));
+  canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio));
+  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+  return {...photoRecord(canvas,'作品中的照片'),source};
 }
-function updateRoomDialog() {
-  roomLink.hidden=copyRoomButton.hidden=!room?.ready;
-  createRoomButton.hidden=!!room;
-  roomLink.value=room?.ready?roomUrl(room.id):'';
-  roomCheck.hidden=!room?.connectionError && !roomCheck.dataset.failure;
-}
-async function syncRoom() {
-  if (!room || room.busy || room.stopped) return;
-  clearTimeout(roomTimer);
-  const session=room;
-  session.busy=true;
-  let failed=false;
-  try {
-    while (session.pending.length) {
-      await writeBatch(session.id,session.pending[0]);
-      session.pending.shift();
-    }
-    if (!busyDecorating()) {
-      const response=await roomRequest(session.id,{},'?after='+session.revision);
-      if (response.status!==204) await applySharedTree(await response.json(),session);
-    }
-    setRoomStatus(session.ready?'共创房间 · 已同步':'共创房间 · 正在加入…');
-    session.connectionError=false;
-    if(roomDialog.open)updateRoomDialog();
-  } catch (error) {
-    failed=true;
-    session.connectionError=!!error.connection;
-    if (roomDialog.open) updateRoomDialog();
-    if(error.status===404 && !session.ready) {
-      session.stopped=true;
-      holdInitialControls(false);
-      setRoomStatus('共创链接不存在，请向朋友索取新链接。');
-    } else setRoomStatus(session.pending.length?'共创暂未同步，正在重试…':'共创连接暂时中断，可点「邀请一起装饰」检查连接。');
-  } finally {
-    session.busy=false;
-    if (session===room && !session.stopped) {
-      const delay=failed?4500:session.pending.length?180:document.hidden?10000:2400;
-      roomTimer=setTimeout(syncRoom,delay);
-    }
+
+async function restoreCreation(fragment) {
+  if(fragment.length>maximumLinkLength)throw Error('作品链接太长。');
+  const [version,meta,...images]=fragment.split('.');
+  if(version!=='1')throw Error('不支持的作品链接。');
+  const details=JSON.parse(tokenText(meta));
+  checkCreation(details,images);
+  let imageIndex=0;
+  const restored=[];
+  for(const [demo,wish] of details.p) {
+    const photo=demo===null?await expandThumbnail(images[imageIndex++])
+      : {...photoRecord(winterArt(demo),winterLabels[demo],true),demoIndex:demo};
+    photo.wish=wish||defaultWish;
+    restored.push(photo);
   }
+  photos=restored;
+  selected=details.i;
+  decorations.splice(0,decorations.length,...details.d.map(([type,angle,fraction])=>({
+    id:crypto.randomUUID(),type,angle,fraction
+  })));
+  creationAngle=details.a;
+  sceneView?.setAngle(creationAngle);
+  sceneView?.updatePhotos();
+  sceneView?.updateDecorations();
+  statusMessage('正在查看分享的作品 · 可以转动树和翻阅照片');
 }
-byId('share-room').onclick=()=>{
-  roomMessage.textContent='';
-  updateRoomDialog();
-  roomDialog.showModal();
+
+byId('share-creation').onclick=()=>{
+  creationInput.value='';
+  creationInput.hidden=copyCreationButton.hidden=true;
+  creationMessage.textContent='';
+  creationDialog.showModal();
 };
-byId('close-room-dialog').onclick=()=>roomDialog.close();
-roomDialog.addEventListener('cancel',event=>{if(createRoomButton.disabled)event.preventDefault();});
-createRoomButton.onclick=async()=>{
-  if (room) return;
-  if (importing) { roomMessage.textContent='请等这批照片读完。';return; }
-  createRoomButton.disabled=true;
-  byId('close-room-dialog').disabled=true;
-  delete roomCheck.dataset.failure;
-  roomCheck.hidden=true;
-  roomMessage.textContent='正在创建房间并保存树上的照片…';
-  const id=crypto.randomUUID();
-  try {
-    const ops=[...photos.map(photoPut),...decorations.map(ornamentPut)];
-    const body=JSON.stringify({angle:sceneView?.currentAngle()||0});
-    try {
-      await roomRequest(id,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body},'?create=1');
-    } catch(error) {
-      if(error.status!==404)throw error;
-      await roomRequest(id,{method:'PUT',headers:{'Content-Type':'application/json'},body});
-    }
-    for(const batch of makeBatches(ops)) await writeBatch(id,batch);
-    room={id,revision:-1,pending:[],ready:true,busy:false};
-    history.replaceState(null,'','#room='+id);
-    updateRoomDialog();
-    roomMessage.textContent='房间已创建。把链接发给朋友，就能一起装饰。';
-    void syncRoom();
-  } catch (error) {
-    roomMessage.textContent=error.message;
-    if(error.connection){roomCheck.dataset.failure='true';roomCheck.hidden=false;}
-  } finally {createRoomButton.disabled=byId('close-room-dialog').disabled=false;}
+byId('close-creation-dialog').onclick=()=>creationDialog.close();
+creationButton.onclick=()=>{
+  if(importing){creationMessage.textContent='请等这批照片读完。';return;}
+  try{
+    creationInput.value=location.hash.startsWith('#tree=')?creationBase+location.hash:buildCreationUrl();
+    creationInput.hidden=copyCreationButton.hidden=false;
+    creationMessage.textContent=creationInput.value.length>preferredLinkLength
+      ? '这棵树的链接较长，发送时请复制完整链接。':'作品链接已生成，可以发给朋友。';
+  }catch(error){creationMessage.textContent=error.message||'暂时无法生成作品链接。';}
 };
-copyRoomButton.onclick=async()=>{
-  if(!room?.ready)return;
-  try {
-    await navigator.clipboard.writeText(roomUrl(room.id));
-    roomMessage.textContent='已复制共创链接。';
-  } catch {
-    roomLink.focus();
-    roomLink.select();
-    roomMessage.textContent='请复制上方已选中的链接。';
+copyCreationButton.onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText(creationInput.value);
+    creationMessage.textContent='已复制作品链接。';
+  }catch{
+    creationInput.focus();
+    creationInput.select();
+    creationMessage.textContent='请复制上方已选中的作品链接。';
   }
 };
-addEventListener('focus',()=>{if(room)void syncRoom();});
-addEventListener('online',()=>{if(room)void syncRoom();});
-const requestedRoom=location.hash.startsWith('#room=')?location.hash.slice(6):'';
-if(roomIdPattern.test(requestedRoom)){
-  room={id:requestedRoom,revision:-1,pending:[],ready:false,busy:false};
-  holdInitialControls(true);
-  setRoomStatus('共创房间 · 正在加入…');
-  void syncRoom();
+
+if(location.hash.startsWith('#tree=')){
+  document.body.dataset.viewOnly='true';
+  for(const id of ['browse','scatter','save-tree','share-creation'])byId(id).disabled=true;
+  statusMessage('正在打开分享的作品…');
+  void restoreCreation(location.hash.slice(6)).catch(()=>{
+    delete document.body.dataset.viewOnly;
+    statusMessage('这个作品链接不完整，请让发送者重新复制。');
+  }).finally(()=>{for(const id of ['browse','scatter','save-tree','share-creation'])byId(id).disabled=false;});
+}else if(location.hash.startsWith('#room=')){
+  statusMessage('旧的共创功能已停用，请让发送者重新生成作品链接。');
 }
 startScene();
 </script>
 </body>
 </html>
+
 
