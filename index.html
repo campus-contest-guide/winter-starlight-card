@@ -47,7 +47,7 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 .photo-view .viewport{transform:translateX(-19vw)}
 #photo-only{padding:0;border:0;background:transparent;max-width:none;max-height:none;overflow:visible}
 #photo-only::backdrop{background:#02070515}
-#photo-only img{display:block;width:auto;height:auto;max-width:min(90vw,1060px);max-height:88svh;object-fit:contain;touch-action:pan-y}
+#photo-only img{display:block;width:min(90vw,1060px);height:min(88svh,850px);object-fit:contain;touch-action:pan-y}
 .photo-only-view header,.photo-only-view .controls,.photo-only-view .frame,.photo-only-view .hand-preview{visibility:hidden}
 @media(min-width:850px){#gallery{width:min(46vw,555px);margin:auto max(3vw,calc((100vw - 1320px)/2 + 52px)) auto auto}}
 @media(max-width:849px){.photo-view .viewport{transform:translateY(-20svh)}#gallery{margin:auto auto 12px;max-height:77svh;background:#0b1b14f2}}
