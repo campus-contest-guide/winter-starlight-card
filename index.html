@@ -46,8 +46,8 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 #gallery::backdrop{background:linear-gradient(90deg,#02070520,#02070596);backdrop-filter:none}
 .photo-view .viewport{transform:translateX(-19vw)}
 #photo-only{padding:0;border:0;background:transparent;max-width:none;max-height:none;overflow:visible}
-#photo-only::backdrop{background:#02070515}
-#photo-only img{display:block;width:min(90vw,1060px);height:min(88svh,850px);object-fit:contain;touch-action:pan-y}
+#photo-only::backdrop{background:transparent}
+.memory-swipe{width:min(86vw,900px);height:min(82svh,760px);touch-action:pan-y}
 .photo-only-view header,.photo-only-view .controls,.photo-only-view .frame,.photo-only-view .hand-preview{visibility:hidden}
 @media(min-width:850px){#gallery{width:min(46vw,555px);margin:auto max(3vw,calc((100vw - 1320px)/2 + 52px)) auto auto}}
 @media(max-width:849px){.photo-view .viewport{transform:translateY(-20svh)}#gallery{margin:auto auto 12px;max-height:77svh;background:#0b1b14f2}}
@@ -147,7 +147,7 @@ body[data-view-only] :is(#upload,#decorate,#decor-tray,#write-card,.gallery-edit
   </footer>
 </main>
 <dialog id="photo-only" aria-label="星河中的照片">
-  <img id="photo-only-image" alt="上传的照片" draggable="false">
+  <div class="memory-swipe" id="memory-swipe" aria-hidden="true"></div>
 </dialog>
 <input type="file" id="append-input" accept="image/*" multiple hidden>
 <input type="file" id="replace-input" accept="image/*" hidden>
@@ -242,7 +242,7 @@ const byId = id => document.getElementById(id);
 const viewport = byId('viewport');
 const gallery = byId('gallery');
 const photoOnly = byId('photo-only');
-const photoOnlyImage = byId('photo-only-image');
+const memorySwipe = byId('memory-swipe');
 const cardEditor = byId('card-editor');
 const treeExport = byId('tree-export');
 const appendInput = byId('append-input');
@@ -572,11 +572,7 @@ function movePhoto(direction) {
 
 function showBarePhoto(photo,direction=0) {
   barePhotoId=photo.id;
-  photoOnlyImage.src=photo.source;
-  if (direction && !reduced.matches) {
-    photoOnlyImage.animate([{opacity:.25,transform:'translateX('+direction*54+'px)'},{opacity:1,transform:'none'}],
-      {duration:300,easing:'ease-out'});
-  }
+  sceneView.reconstructPhoto(photo,direction);
 }
 
 function scatterWithPhoto(trigger) {
@@ -584,6 +580,7 @@ function scatterWithPhoto(trigger) {
   const selectedPhoto=currentPhoto();
   const photo=selectedPhoto&&!selectedPhoto.demo?selectedPhoto:photos.find(item=>!item.demo);
   if (!photo || photoOnly.open) return;
+  if (!sceneView) { statusMessage('请等粒子场景加载后再试。'); return; }
   unlockPhotoSound();
   palmArmed=false;
   bareOpener=trigger;
@@ -604,7 +601,7 @@ function moveBarePhoto(direction) {
 photoOnly.addEventListener('click',event=>{if(event.target===photoOnly)photoOnly.close();});
 photoOnly.addEventListener('close',()=>{
   document.body.classList.remove('photo-only-view');
-  photoOnlyImage.removeAttribute('src');
+  sceneView?.releasePhoto();
   barePhotoId=undefined;
   bareOpener?.focus();
 });
@@ -613,17 +610,17 @@ photoOnly.addEventListener('keydown',event=>{
   event.preventDefault();
   moveBarePhoto(event.key==='ArrowRight'?1:-1);
 });
-photoOnlyImage.addEventListener('pointerdown',event=>{
+memorySwipe.addEventListener('pointerdown',event=>{
   if (event.pointerType!=='touch') return;
   bareSwipe={id:event.pointerId,x:event.clientX,y:event.clientY};
 });
-photoOnlyImage.addEventListener('pointerup',event=>{
+memorySwipe.addEventListener('pointerup',event=>{
   if (bareSwipe?.id!==event.pointerId) return;
   const dx=event.clientX-bareSwipe.x,dy=event.clientY-bareSwipe.y;
   bareSwipe=undefined;
   if (Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.4) moveBarePhoto(dx<0?1:-1);
 });
-photoOnlyImage.addEventListener('pointercancel',()=>{bareSwipe=undefined;});
+memorySwipe.addEventListener('pointercancel',()=>{bareSwipe=undefined;});
 
 function setScattered(value) {
   scattered = value;
@@ -1226,7 +1223,7 @@ viewport.addEventListener('keydown', event => {
 });
 
 const pointVertex = [
-  'uniform float time, dispersed, density, reflected;',
+  'uniform float time, dispersed, density, reflected, fieldLight;',
   'attribute vec3 tint, orbit;',
   'attribute float diameter, phase, kind;',
   'varying vec3 vTint;',
@@ -1244,7 +1241,7 @@ const pointVertex = [
   '  gl_PointSize = max(1., diameter * density * depth * mix(1., .70, reflected));',
   '  vTint = tint;',
   '  vKind = kind;',
-  '  vLight = reflectionFade * (.74 + .26*sin(time * (1.2 + kind*.25) + phase)) * clamp(depth, .69, 1.24);',
+  '  vLight = fieldLight * reflectionFade * (.74 + .26*sin(time * (1.2 + kind*.25) + phase)) * clamp(depth, .69, 1.24);',
   '}'
 ].join('\n');
 const pointFragment = [
@@ -1265,6 +1262,61 @@ const pointFragment = [
   '  #include <colorspace_fragment>',
   '}'
 ].join('\n');
+
+const memoryVertex = `
+  uniform mat4 treeToClip;
+  uniform vec2 extent, bufferSize;
+  uniform float time, spread, age, departure, tileSize, pixelRatio, direction;
+  attribute vec3 orbit;
+  attribute vec2 tile;
+  attribute vec2 variation;
+  varying vec2 photoUV;
+  varying float size, clarity, presence, warmth;
+
+  void main() {
+    float phase = variation.x * 6.2831853;
+    float seed = variation.y;
+    float angle = time * .085 + orbit.y * .12;
+    vec3 star = vec3(cos(angle)*orbit.x - sin(angle)*orbit.z, orbit.y,
+                     sin(angle)*orbit.x + cos(angle)*orbit.z);
+    vec3 origin = mix(position, star, spread);
+    origin.y += sin(time * .95 + phase) * (.014 + spread * .06);
+    vec4 start = treeToClip * vec4(origin, 1.);
+    vec2 from = start.xy / start.w;
+    from.x -= direction * .24;
+    vec2 to = (tile - .5) * 2. * extent / bufferSize;
+    float travel = smoothstep(.29 + seed*.33, .94 + seed*.37, age) * (1. - departure);
+    vec2 tangent = normalize(vec2(-from.y, from.x) + vec2(.001, 0.));
+    vec2 path = mix(from, to, travel) + tangent * sin(travel * 3.14159265) * (.06 + .12*seed);
+    gl_Position = vec4(path, 0., 1.);
+    size = mix((3.9 + 3.7*seed) * pixelRatio, tileSize, smoothstep(.63, 1., travel));
+    gl_PointSize = size;
+    clarity = smoothstep(.65, 1., travel);
+    presence = smoothstep(.28 + seed*.24, .53 + seed*.23, age) * (1. - departure);
+    warmth = .5 + .5*sin(time*1.8 + phase);
+    photoUV = tile;
+  }
+`;
+
+const memoryFragment = `
+  uniform sampler2D photo;
+  uniform vec2 extent;
+  varying vec2 photoUV;
+  varying float size, clarity, presence, warmth;
+
+  void main() {
+    vec2 offset = vec2(gl_PointCoord.x - .5, .5 - gl_PointCoord.y);
+    vec2 uv = photoUV + offset * size / extent;
+    if (clarity > .995 && any(greaterThan(abs(uv - .5), vec2(.5)))) discard;
+    vec3 pixel = texture2D(photo, clamp(uv, 0., 1.)).rgb;
+    float radius = dot(offset, offset);
+    float glow = .69*exp(-radius*51.) + .31*exp(-radius*13.);
+    vec3 starlight = mix(vec3(.30,.52,.43), vec3(1.,.72,.39), warmth);
+    vec3 color = mix(starlight * .76 + pixel * .24, pixel, clarity);
+    gl_FragColor = vec4(color, mix(glow, 1., clarity) * presence);
+    #include <colorspace_fragment>
+  }
+`;
 
 function makeScene(T) {
   const random = seeded(21917);
@@ -1340,7 +1392,7 @@ function makeScene(T) {
 
   function points(geometry, parent, reflected = 0) {
     const material = new T.ShaderMaterial({
-      uniforms:{time:{value:0}, dispersed:{value:0}, density:{value:1}, reflected:{value:reflected}},
+      uniforms:{time:{value:0}, dispersed:{value:0}, density:{value:1}, reflected:{value:reflected}, fieldLight:{value:1}},
       vertexShader:pointVertex, fragmentShader:pointFragment,
       transparent:true, depthWrite:false, blending:T.AdditiveBlending
     });
@@ -1379,8 +1431,124 @@ function makeScene(T) {
     foliage.push(point(-(random()*.043),random()*tau,.08 + random()*.15,'#ba8650',2.2+random()*3,0));
   }
   const foliageGeometry = pointCloud(foliage);
-  points(foliageGeometry, tree);
+  const treeField = points(foliageGeometry, tree);
   points(foliageGeometry, tree, 1);
+  let memory, departingMemory;
+  const bufferSize = new T.Vector2();
+  const treeToClip = new T.Matrix4();
+
+  function discardMemory(entry) {
+    scene.remove(entry.points);
+    entry.points.geometry.dispose();
+    entry.points.material.dispose();
+    entry.uniforms.photo.value.dispose();
+  }
+
+  function releasePhoto() {
+    if (!memory) return;
+    if (departingMemory) discardMemory(departingMemory);
+    departingMemory = memory;
+    departingMemory.released = performance.now();
+    memory = undefined;
+    wake();
+  }
+
+  function reconstructPhoto(photo, direction) {
+    releasePhoto();
+    const aspect = photo.canvas.width / photo.canvas.height;
+    const resolution = smallDevice ? 91 : 116;
+    const columns = Math.max(2, Math.round(resolution * Math.min(1, aspect)));
+    const rows = Math.max(2, Math.round(resolution * Math.min(1, 1/aspect)));
+    const sample = seeded(82917);
+    const position = [], orbit = [], tile = [], variation = [];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < columns; x++) {
+        const star = foliage[Math.floor(sample() * foliage.length)];
+        position.push(...star.position);
+        orbit.push(...star.orbit);
+        tile.push((x+.5)/columns, (y+.5)/rows);
+        variation.push(star.phase/tau, sample());
+      }
+    }
+    const geometry = new T.BufferGeometry();
+    for (const [name, values, size] of [
+      ['position',position,3], ['orbit',orbit,3], ['tile',tile,2], ['variation',variation,2]
+    ]) geometry.setAttribute(name, new T.Float32BufferAttribute(values, size));
+    const texture = new T.CanvasTexture(photo.canvas);
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.minFilter = T.LinearFilter;
+    texture.generateMipmaps = false;
+    const uniforms = {
+      photo:{value:texture}, extent:{value:new T.Vector2()}, bufferSize:{value:bufferSize},
+      treeToClip:{value:treeToClip}, time:{value:0}, spread:{value:0}, age:{value:0},
+      departure:{value:0}, direction:{value:direction}, tileSize:{value:1}, pixelRatio:{value:1}
+    };
+    const material = new T.ShaderMaterial({
+      uniforms, vertexShader:memoryVertex, fragmentShader:memoryFragment,
+      transparent:true, depthTest:false, depthWrite:false
+    });
+    const points = new T.Points(geometry, material);
+    points.frustumCulled = false;
+    points.renderOrder = 5;
+    scene.add(points);
+    const entry = {points, uniforms, aspect, columns, rows, created:performance.now()};
+    memory = entry;
+    // The same particles use the full image once it has decoded.
+    const image = new Image();
+    image.src = photo.source;
+    image.decode().then(()=>{
+      if (memory !== entry) return;
+      entry.aspect = image.naturalWidth / image.naturalHeight;
+      texture.image = image;
+      texture.needsUpdate = true;
+      wake();
+    }).catch(()=>{});
+    wake();
+  }
+
+  function drawMemory(view, spread, time) {
+    const primaryView = view === camera;
+    if (!memory && !departingMemory) {
+      treeField.material.uniforms.fieldLight.value = 1;
+      return;
+    }
+    const now = performance.now();
+    const departure = departingMemory ? T.MathUtils.smoothstep(now-departingMemory.released,0,420) : 0;
+    if (departingMemory && (departure >= 1 || reduced.matches)) {
+      discardMemory(departingMemory);
+      departingMemory = undefined;
+    }
+    const age = memory ? (now-memory.created)/1000 : 0;
+    treeField.material.uniforms.fieldLight.value = primaryView ? 1-.42*Math.max(
+      memory ? reduced.matches ? 1 : T.MathUtils.smoothstep(age,.31,1.12) : 0,
+      departingMemory ? 1-departure : 0
+    ) : 1;
+    if (primaryView) {
+      tree.updateMatrixWorld(true);
+      camera.updateMatrixWorld();
+      treeToClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(tree.matrixWorld);
+      renderer.getDrawingBufferSize(bufferSize);
+    }
+    for (const entry of [departingMemory,memory]) {
+      if (!entry) continue;
+      entry.points.visible = primaryView;
+      if (!primaryView) continue;
+      const {uniforms,aspect,columns,rows} = entry;
+      const width = Math.min(bufferSize.x*.87,bufferSize.y*.91*aspect);
+      const height = width/aspect;
+      uniforms.extent.value.set(width,height);
+      uniforms.tileSize.value = Math.max(width/columns,height/rows)+1.5;
+      uniforms.pixelRatio.value = renderer.getPixelRatio();
+      uniforms.spread.value = spread;
+      uniforms.time.value = time;
+      uniforms.age.value = reduced.matches ? 2 : ((entry.released ?? now)-entry.created)/1000;
+      uniforms.departure.value = entry === departingMemory ? departure : 0;
+    }
+    if (primaryView) {
+      const phase = memory ? age >= 1.31 || reduced.matches ? 'formed' : 'forming' : 'idle';
+      if (viewport.dataset.memoryPhase !== phase) viewport.dataset.memoryPhase = phase;
+    }
+  }
   const sky = [];
   for (let i = 0; i < (smallDevice ? 235 : 440); i++) {
     const position = [(random()-.5)*32,(random()-.5)*10,-4-random()*9];
@@ -1575,6 +1743,7 @@ function makeScene(T) {
       sprite.material.rotation=Math.sin(time*1.04+sprite.userData.phase)*.15;
       sprite.material.opacity=Math.max(0,1-spread*2.1);
     }
+    drawMemory(view,spread,time);
     renderer.render(scene,view);
   }
 
@@ -1704,7 +1873,7 @@ function makeScene(T) {
   sizeCanvas();
   updatePhotos();
   updateDecorations();
-  return {rotate,updatePhotos,updateDecorations,treeLocation,wake,treeCapture,
+  return {rotate,updatePhotos,updateDecorations,treeLocation,wake,treeCapture,reconstructPhoto,releasePhoto,
     currentAngle:()=>orbitAngle%tau,
     setAngle(angle){orbitAngle=targetAngle=angle;wake();},
     isDragging:()=>Boolean(drag),
