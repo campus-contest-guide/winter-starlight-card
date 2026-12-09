@@ -27,7 +27,11 @@ h1{margin:.25em 0 .15em;font:400 clamp(42px,6.5vw,76px)/1.12 var(--serif);letter
 .viewport{position:relative;min-width:0;outline-offset:-5px!important;touch-action:pan-y;cursor:grab}
 .viewport.dragging{cursor:grabbing}
 .viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hand-preview{z-index:1;position:absolute;right:clamp(10px,4vw,48px);bottom:15px;width:132px;pointer-events:none;text-align:center;font-size:12px;color:#f2d9a9}
 #video{position:fixed;left:-4px;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none}
+.hand-preview.live #video{position:static;display:block;width:100%;height:auto;aspect-ratio:4/3;opacity:.83;object-fit:cover;transform:scaleX(-1);border:1px solid var(--line);border-radius:8px;background:#0e1f18}
+#hand-feedback{display:block;padding-top:4px}
+.gallery-hand{font-size:13px;color:var(--gold);margin:.5em 0 0}
 .controls{display:grid;justify-items:center;gap:10px;text-align:center;z-index:1}
 .buttons,.gallery-nav,.gallery-edit{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
 .controls button,.gallery button{min-height:44px;border:1px solid var(--line);border-radius:50px;background:#0e1f18bd;color:var(--ink);padding:.55em 1.1em;font-size:14px;transition:background .2s,border-color .2s}
@@ -44,7 +48,7 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 .gallery .close{min-height:38px;width:38px;padding:0;font-size:22px;line-height:1}
 .gallery-count{font:13px Georgia,serif;color:var(--gold);min-width:48px;text-align:left}
 .flip-area{perspective:1050px;position:relative;width:min(100%,320px,44svh);margin:auto;aspect-ratio:1/1.11}
-.flip-card{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.24,.75,.25,1)}
+.flip-card{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .42s cubic-bezier(.24,.75,.25,1)}
 .flip-card.flipped{transform:rotateY(180deg)}
 .face{position:absolute;inset:0;border-radius:4px;backface-visibility:hidden;overflow:hidden;border:1px solid #bf9f67}
 .photo-front{background:#dfceaa;padding:5% 5% 12%;box-shadow:0 12px 18px #0005}
@@ -64,6 +68,7 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 .edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
 .gallery-message{min-height:1.4em;margin:0;color:var(--muted);font-size:13px}
 @media(max-width:530px){.stage{padding:38px 17px 28px;grid-template-rows:auto minmax(355px,1fr) auto}.frame{inset:11px}.buttons{max-width:335px;gap:6px}.controls button{padding-inline:.75em;font-size:13px}.subtitle{letter-spacing:.03em}.gallery{max-height:95svh}}
+@media(max-width:530px){.hand-preview{width:84px;right:0;bottom:7px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -75,7 +80,12 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
     <h1>冬夜来信</h1>
     <p class="subtitle">星光落在树上，祝福藏在这里。</p>
   </header>
-  <div class="viewport" id="viewport" tabindex="0" role="region" aria-label="圣诞树。拖动或按左右方向键旋转，按回车翻阅照片。"></div>
+  <div class="viewport" id="viewport" tabindex="0" role="region" aria-label="圣诞树。拖动或按左右方向键旋转，按回车翻阅照片。">
+    <div class="hand-preview" id="hand-preview">
+      <video id="video" aria-hidden="true" muted playsinline></video>
+      <span id="hand-feedback" hidden></span>
+    </div>
+  </div>
   <footer class="controls">
     <div class="buttons">
       <button id="upload" type="button">上传照片</button>
@@ -88,7 +98,6 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 </main>
 <input type="file" id="append-input" accept="image/*" multiple hidden>
 <input type="file" id="replace-input" accept="image/*" hidden>
-<video id="video" aria-hidden="true" muted playsinline></video>
 <dialog class="gallery" id="gallery" aria-labelledby="gallery-title">
   <div class="gallery-head">
     <span class="gallery-count" id="count"></span>
@@ -123,6 +132,7 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
     <div class="edit-actions"><button type="button" id="cancel-wish">取消</button><button type="submit">保存祝福</button></div>
   </form>
   <p class="gallery-message" id="gallery-message" role="status"></p>
+  <p class="gallery-hand" id="gallery-hand" hidden></p>
 </dialog>
 <script>
 'use strict';
@@ -843,7 +853,7 @@ function makeScene(T) {
     last = now;
     if (!reduced.matches) elapsed += dt;
     const desired = scattered ? 1 : 0;
-    blend = reduced.matches ? desired : T.MathUtils.damp(blend, desired, 3.2, dt);
+    blend = reduced.matches ? desired : T.MathUtils.damp(blend, desired, 6.5, dt);
     if (!drag && !gallery.open && !reduced.matches) targetAngle += dt * (scattered ? .075 : .13);
     orbitAngle = reduced.matches ? targetAngle : T.MathUtils.damp(orbitAngle,targetAngle,10,dt);
     tree.rotation.y = orbitAngle;
@@ -933,10 +943,18 @@ const publicModel = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@' + modelVers
 const modelPaths = location.protocol === 'file:' ? [publicModel] : [new URL('./',location.href).href,publicModel];
 const video = byId('video');
 const cameraButton = byId('camera');
-const handHint = '张手散开 · 握拳聚拢 · 挥手切换 · 捏合翻面';
+const handPreview = byId('hand-preview');
+const handFeedback = byId('hand-feedback');
+const galleryHand = byId('gallery-hand');
+const handHint = '张开手掌散开，握拳聚拢。左右挥手转树。拇指碰食指，打开照片。';
 let stream, tracker, cameraRun = 0, cameraFrame;
-let handState, handStateStarted, gestureLatch, swipeAnchor, lastSwipe = -Infinity;
+let handState, handStateStarted, sameGestureFrames, gestureLatch, swipeAnchor;
+let lastSwipe = -Infinity, lastHand = -Infinity, mediaTime = -1;
 let trackingTask;
+
+function handMessage(message) {
+  if (handFeedback.textContent !== message) handFeedback.textContent = message;
+}
 
 function withDeadline(promise, ms) {
   let timer;
@@ -1007,58 +1025,106 @@ function classify(points) {
 
 function onHands(results) {
   if (!stream) return;
-  const points = results.multiHandLandmarks?.[0];
-  if (!points) { swipeAnchor = undefined; handState = ''; gestureLatch = ''; return; }
   const now = performance.now();
+  const points = results.multiHandLandmarks?.[0];
+  if (!points) {
+    swipeAnchor = undefined;
+    if (now-lastHand > 165) {
+      handState = gestureLatch = '';
+      sameGestureFrames = 0;
+      handMessage('把手放进画面');
+    }
+    return;
+  }
+  lastHand = now;
   const state = classify(points);
   const x = 1-points[9].x;
-  if (!swipeAnchor || now-swipeAnchor.time > 330) swipeAnchor = {x,time:now};
+  if (!swipeAnchor || now-swipeAnchor.time > 290) swipeAnchor = {x,time:now};
   const delta = x-swipeAnchor.x;
-  if (state !== 'pinch' && Math.abs(delta) > .145 && now-lastSwipe > 530) {
+  if (state !== 'pinch' && Math.abs(delta) > .15 && now-lastSwipe > 380) {
     const direction = Math.sign(delta);
-    if (gallery.open) movePhoto(direction);
-    else if (!scattered) sceneView?.rotate(direction*.82);
+    if (gallery.open) {
+      movePhoto(direction);
+      galleryHand.textContent = '已翻页。拇指碰食指，可翻看祝福。';
+    } else if (!scattered) {
+      sceneView?.rotate(direction*.82);
+      handMessage(direction > 0 ? '已向右转动' : '已向左转动');
+    }
     lastSwipe = now;
     swipeAnchor = {x,time:now};
+    handState = state;
     handStateStarted = now;
+    sameGestureFrames = 1;
+    return;
   }
   if (state !== handState) {
     handState = state;
     handStateStarted = now;
-    if (!state || state !== gestureLatch) gestureLatch = '';
+    sameGestureFrames = 1;
+    if (!gestureLatch && !state) handMessage('已看到手');
     return;
   }
-  if (!state || state === gestureLatch || now-lastSwipe < 480 ||
-      now-handStateStarted < (state === 'pinch' ? 290 : 440)) return;
+  sameGestureFrames++;
+  const held = now-handStateStarted;
+  if (!state) {
+    if (held > 100) {
+      gestureLatch = '';
+      if (now-lastSwipe > 380) handMessage('已看到手');
+    }
+    return;
+  }
+  if (state === gestureLatch || sameGestureFrames < 2 ||
+      held < (state === 'pinch' ? 75 : 130) || now-lastSwipe < 215) return;
   gestureLatch = state;
   if (state === 'pinch') {
-    if (gallery.open && wishForm.hidden) setFlipped(!flipped);
-    else if (!gallery.open && photos.length) openGallery(undefined,cameraButton);
-  } else if (!gallery.open) setScattered(state === 'open');
+    if (gallery.open && wishForm.hidden) {
+      setFlipped(!flipped);
+      galleryHand.textContent = flipped ? '已翻到祝福。松开手指，再碰一下可翻回。' : '已翻回照片。左右挥手可翻页。';
+    } else if (!gallery.open && photos.length) {
+      handMessage('捏合 · 打开照片');
+      openGallery(undefined,cameraButton);
+      galleryHand.textContent = '松开手指，再用拇指碰食指，可以翻看祝福。';
+    }
+  } else if (!gallery.open) {
+    setScattered(state === 'open');
+    handMessage(state === 'open' ? '张手 · 散开' : '握拳 · 聚拢');
+  }
 }
 
 function stopCamera(message = '拖动旋转 · 点击树上的照片') {
   cameraRun++;
-  cancelAnimationFrame(cameraFrame);
+  if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(cameraFrame);
+  else cancelAnimationFrame(cameraFrame);
   stream?.getTracks().forEach(track => track.stop());
   stream = undefined;
   video.srcObject = null;
   handState = gestureLatch = '';
   swipeAnchor = undefined;
+  lastHand = lastSwipe = -Infinity;
+  sameGestureFrames = 0;
+  mediaTime = -1;
+  handPreview.classList.remove('live');
+  handFeedback.hidden = galleryHand.hidden = true;
   cameraButton.disabled = false;
   cameraButton.textContent = '开启手势';
   cameraButton.setAttribute('aria-pressed','false');
   statusMessage(message);
 }
 
+function queueCameraFrame(run) {
+  const tick = () => runFrame(run);
+  cameraFrame = video.requestVideoFrameCallback ? video.requestVideoFrameCallback(tick) : requestAnimationFrame(tick);
+}
+
 async function runFrame(run) {
   if (run !== cameraRun || !stream) return;
   try {
-    if (video.readyState >= 2 && !trackingTask) {
+    if (video.readyState >= 2 && !trackingTask && video.currentTime !== mediaTime) {
+      mediaTime = video.currentTime;
       trackingTask = tracker.send({image:video}).finally(() => { trackingTask = undefined; });
       await trackingTask;
     }
-    if (run === cameraRun && stream) cameraFrame = requestAnimationFrame(() => runFrame(run));
+    if (run === cameraRun && stream) queueCameraFrame(run);
   } catch {
     if (run === cameraRun) {
       const broken = tracker;
@@ -1088,7 +1154,7 @@ cameraButton.onclick = async () => {
   statusMessage('请允许使用摄像头。');
   try {
     const media = await navigator.mediaDevices.getUserMedia({video:{
-      facingMode:'user', width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:24}
+      facingMode:'user', width:{ideal:480}, height:{ideal:360}, frameRate:{ideal:24}
     },audio:false});
     if (run !== cameraRun) { media.getTracks().forEach(track => track.stop()); return; }
     stream = media;
@@ -1102,12 +1168,18 @@ cameraButton.onclick = async () => {
   cameraButton.disabled = false;
   cameraButton.textContent = '关闭手势';
   cameraButton.setAttribute('aria-pressed','true');
+  handPreview.classList.add('live');
+  handFeedback.hidden = false;
+  handMessage('准备识别…');
   statusMessage('正在准备手势识别，首次使用需要下载模型。');
   try {
     await loadTracker(run);
     if (run !== cameraRun) return;
     statusMessage(handHint);
-    cameraFrame = requestAnimationFrame(() => runFrame(run));
+    handMessage('把手放进画面');
+    galleryHand.hidden = false;
+    galleryHand.textContent = '左右挥手翻页。拇指碰食指，翻看祝福。';
+    queueCameraFrame(run);
   } catch {
     if (run === cameraRun) stopCamera('手势模型暂时无法加载。拖动、翻阅和键盘操作仍可使用。');
   }
