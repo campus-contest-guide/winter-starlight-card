@@ -45,6 +45,10 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 #gallery{width:min(91vw,555px)}
 #gallery::backdrop{background:linear-gradient(90deg,#02070520,#02070596);backdrop-filter:none}
 .photo-view .viewport{transform:translateX(-19vw)}
+#photo-only{padding:0;border:0;background:transparent;max-width:none;max-height:none;overflow:visible}
+#photo-only::backdrop{background:#02070515}
+#photo-only img{display:block;width:auto;height:auto;max-width:min(90vw,1060px);max-height:88svh;object-fit:contain;touch-action:pan-y}
+.photo-only-view header,.photo-only-view .controls,.photo-only-view .frame,.photo-only-view .hand-preview{visibility:hidden}
 @media(min-width:850px){#gallery{width:min(46vw,555px);margin:auto max(3vw,calc((100vw - 1320px)/2 + 52px)) auto auto}}
 @media(max-width:849px){.photo-view .viewport{transform:translateY(-20svh)}#gallery{margin:auto auto 12px;max-height:77svh;background:#0b1b14f2}}
 .gallery[open]{animation:appear .24s both}
@@ -144,6 +148,9 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
     </div>
   </footer>
 </main>
+<dialog id="photo-only" aria-label="星河中的照片">
+  <img id="photo-only-image" alt="上传的照片" draggable="false">
+</dialog>
 <input type="file" id="append-input" accept="image/*" multiple hidden>
 <input type="file" id="replace-input" accept="image/*" hidden>
 <dialog class="gallery" id="gallery" aria-labelledby="gallery-title">
@@ -237,6 +244,8 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 const byId = id => document.getElementById(id);
 const viewport = byId('viewport');
 const gallery = byId('gallery');
+const photoOnly = byId('photo-only');
+const photoOnlyImage = byId('photo-only-image');
 const cardEditor = byId('card-editor');
 const treeExport = byId('tree-export');
 const appendInput = byId('append-input');
@@ -258,6 +267,7 @@ let opener = browseButton;
 let photoSoundOn=true, photoAudio;
 let photoSwipe;
 let lastTouchFlip=-Infinity;
+let bareSwipe, barePhotoId, bareOpener;
 const decorations = [];
 const ornamentLabels = {bell:'金铃',bauble:'红球',snow:'雪花',candy:'拐杖糖',gift:'礼物',
   bow:'丝带结',wreath:'松枝花环',star:'金星',mitten:'红手套',ginger:'姜饼人'};
@@ -563,6 +573,61 @@ function movePhoto(direction) {
   return true;
 }
 
+function showBarePhoto(photo,direction=0) {
+  barePhotoId=photo.id;
+  photoOnlyImage.src=photo.source;
+  if (direction && !reduced.matches) {
+    photoOnlyImage.animate([{opacity:.25,transform:'translateX('+direction*54+'px)'},{opacity:1,transform:'none'}],
+      {duration:300,easing:'ease-out'});
+  }
+}
+
+function scatterWithPhoto(trigger) {
+  setScattered(true);
+  const selectedPhoto=currentPhoto();
+  const photo=selectedPhoto&&!selectedPhoto.demo?selectedPhoto:photos.find(item=>!item.demo);
+  if (!photo || photoOnly.open) return;
+  unlockPhotoSound();
+  palmArmed=false;
+  bareOpener=trigger;
+  showBarePhoto(photo);
+  document.body.classList.add('photo-only-view');
+  photoOnly.showModal();
+}
+
+function moveBarePhoto(direction) {
+  const uploads=photos.filter(photo=>!photo.demo);
+  if (uploads.length<2) return;
+  const index=uploads.findIndex(photo=>photo.id===barePhotoId);
+  showBarePhoto(uploads[(index+direction+uploads.length)%uploads.length],direction);
+  unlockPhotoSound();
+  playPhotoMusic(direction);
+}
+
+photoOnly.addEventListener('click',event=>{if(event.target===photoOnly)photoOnly.close();});
+photoOnly.addEventListener('close',()=>{
+  document.body.classList.remove('photo-only-view');
+  photoOnlyImage.removeAttribute('src');
+  barePhotoId=undefined;
+  bareOpener?.focus();
+});
+photoOnly.addEventListener('keydown',event=>{
+  if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  moveBarePhoto(event.key==='ArrowRight'?1:-1);
+});
+photoOnlyImage.addEventListener('pointerdown',event=>{
+  if (event.pointerType!=='touch') return;
+  bareSwipe={id:event.pointerId,x:event.clientX,y:event.clientY};
+});
+photoOnlyImage.addEventListener('pointerup',event=>{
+  if (bareSwipe?.id!==event.pointerId) return;
+  const dx=event.clientX-bareSwipe.x,dy=event.clientY-bareSwipe.y;
+  bareSwipe=undefined;
+  if (Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.4) moveBarePhoto(dx<0?1:-1);
+});
+photoOnlyImage.addEventListener('pointercancel',()=>{bareSwipe=undefined;});
+
 function setScattered(value) {
   scattered = value;
   scatterButton.textContent = value ? '聚成圣诞树' : '散成星光';
@@ -850,7 +915,7 @@ byId('upload').onclick = byId('add-in-gallery').onclick = () => {
   appendInput.click();
 };
 browseButton.onclick = () => openGallery();
-scatterButton.onclick = () => setScattered(!scattered);
+scatterButton.onclick = () => scattered ? setScattered(false) : scatterWithPhoto(scatterButton);
 byId('close-gallery').onclick = () => gallery.close();
 gallery.addEventListener('close', () => {
   document.body.classList.remove('photo-view');
@@ -1152,7 +1217,7 @@ byId('download-card').onclick=()=>{
   }
 };
 document.addEventListener('keydown', event => {
-  if (cardEditor.open || treeExport.open || byId('room-dialog').open || !['ArrowLeft','ArrowRight'].includes(event.key) || event.altKey || event.metaKey ||
+  if (cardEditor.open || treeExport.open || photoOnly.open || byId('room-dialog').open || !['ArrowLeft','ArrowRight'].includes(event.key) || event.altKey || event.metaKey ||
       event.ctrlKey || event.target.matches('input,textarea,[contenteditable="true"]')) return;
   const direction = event.key === 'ArrowRight' ? 1 : -1;
   if (gallery.open) {
@@ -1683,12 +1748,13 @@ const cameraButton = byId('camera');
 const handPreview = byId('hand-preview');
 const handFeedback = byId('hand-feedback');
 const galleryHand = byId('gallery-hand');
-const handHint = '张手散成星河，比 OK 打开大图。看照片时张开手掌左右挥动切换。';
+const handHint = '张手，星河和你上传的大图一起出现。横向挥手切换，握拳收回。';
 let stream, tracker, cameraRun = 0, cameraFrame;
 let handState, handStateStarted, sameGestureFrames, gestureLatch, swipeAnchor;
 let lastSwipe = -Infinity, lastHand = -Infinity, mediaTime = -1;
 let gestureContext, lastHandPosition;
 let pinchArmed = true;
+let palmArmed = true;
 let trackingTask;
 
 function handMessage(message) {
@@ -1773,7 +1839,8 @@ function classify(points) {
 function onHands(results) {
   if (!stream) return;
   const now = performance.now();
-  const context = cardEditor.open || treeExport.open || byId('room-dialog').open ? 'editor' : gallery.open ? 'photo' : 'tree';
+  const context = cardEditor.open || treeExport.open || byId('room-dialog').open ? 'editor'
+    : photoOnly.open ? 'bare' : gallery.open ? 'photo' : 'tree';
   if (context !== gestureContext) {
     if (gestureContext) pinchArmed = false;
     gestureContext = context;
@@ -1788,7 +1855,7 @@ function onHands(results) {
     if (now-lastHand > 165) {
       handState = gestureLatch = '';
       sameGestureFrames = 0;
-      if (context === 'tree') pinchArmed = true;
+      if (context === 'tree') pinchArmed = palmArmed = true;
       handMessage('把手放进画面');
     }
     return;
@@ -1799,11 +1866,13 @@ function onHands(results) {
   const y = points[9].y;
   const moving = lastHandPosition && Math.hypot(x-lastHandPosition.x,y-lastHandPosition.y) > .048;
   lastHandPosition = {x,y};
-  if (state === 'open' && (context === 'photo' ? wishForm.hidden : !scattered)) {
+  if (state === 'open' && (context === 'photo' ? wishForm.hidden : context === 'bare' || !scattered)) {
     if (!swipeAnchor || now-swipeAnchor.time > 290) swipeAnchor = {x,y,time:now};
     const delta = x-swipeAnchor.x;
     if (Math.abs(delta) > .125 && Math.abs(delta) > Math.abs(y-swipeAnchor.y)*1.55 && now-lastSwipe > 355) {
-      if (context === 'photo') {
+      if (context === 'bare') {
+        moveBarePhoto(delta<0?1:-1);
+      } else if (context === 'photo') {
         const advanced=movePhoto(delta<0?1:-1);
         galleryHand.textContent=advanced ? '已切换 · 张开手掌可继续左右滑动' : '目前只有一张照片，可以再添加几张。';
       } else {
@@ -1830,6 +1899,7 @@ function onHands(results) {
   sameGestureFrames++;
   const held = now-handStateStarted;
   if (state !== 'pinch' && held > 80) pinchArmed = true;
+  if (state !== 'open' && held > 80) palmArmed = true;
   if (!state) {
     if (held > 100) {
       gestureLatch = '';
@@ -1840,16 +1910,25 @@ function onHands(results) {
   if (state === gestureLatch || sameGestureFrames < 2 ||
       held < (state === 'pinch' ? 60 : 75) || now-lastSwipe < 190) return;
   gestureLatch = state;
-  if (state === 'pinch') {
+  if (context === 'bare') {
+    if (state === 'fist') {
+      photoOnly.close();
+      setScattered(false);
+      handMessage('握拳 · 聚拢');
+    }
+  } else if (state === 'pinch') {
     if (pinchArmed && photos.length) {
       pinchArmed = false;
       handMessage('OK · 打开照片');
       openGallery(undefined,cameraButton);
       galleryHand.textContent = '松开 OK，张开手掌向左滑看下一张，向右滑看上一张。';
     }
-  } else if ((state === 'open') !== scattered) {
-    setScattered(state === 'open');
-    handMessage(state === 'open' ? '张手 · 散开' : '握拳 · 聚拢');
+  } else if (state === 'open' && palmArmed) {
+    scatterWithPhoto(cameraButton);
+    handMessage('张手 · 散开');
+  } else if (state === 'fist' && scattered) {
+    setScattered(false);
+    handMessage('握拳 · 聚拢');
   }
 }
 
@@ -1862,7 +1941,7 @@ function stopCamera(message = '拖动旋转 · 点击树上的照片') {
   video.srcObject = null;
   handState = gestureLatch = '';
   swipeAnchor = lastHandPosition = gestureContext = undefined;
-  pinchArmed = true;
+  pinchArmed = palmArmed = true;
   lastHand = lastSwipe = -Infinity;
   sameGestureFrames = 0;
   mediaTime = -1;
@@ -2064,6 +2143,11 @@ async function applySharedTree(state,session) {
   const selectedIndex=newPhotos.findIndex(photo=>photo.id===current?.id);
   selected=selectedIndex<0?Math.min(selected,Math.max(0,newPhotos.length-1)):selectedIndex;
   photos=newPhotos;
+  if (photoOnly.open) {
+    const visible=photos.find(photo=>photo.id===barePhotoId&&!photo.demo)||photos.find(photo=>!photo.demo);
+    if (!visible) photoOnly.close();
+    else if (visible.id!==barePhotoId||photoOnlyImage.src!==visible.source) showBarePhoto(visible);
+  }
   if (photoVisualChanged) sceneView?.updatePhotos();
   if (JSON.stringify(decorations)!==JSON.stringify(newDecorations)) {
     decorations.splice(0,decorations.length,...newDecorations);
