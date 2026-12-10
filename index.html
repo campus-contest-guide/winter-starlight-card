@@ -28,16 +28,19 @@ h1{margin:.25em 0 .15em;font:400 clamp(42px,6.5vw,76px)/1.12 var(--serif);letter
 .viewport{position:relative;min-width:0;outline-offset:-5px!important;touch-action:pan-y;cursor:grab;transition:transform .55s cubic-bezier(.24,.75,.2,1)}
 .viewport.dragging{cursor:grabbing}
 .viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.hand-preview{z-index:1;position:absolute;right:clamp(10px,4vw,48px);bottom:15px;width:132px;pointer-events:none;text-align:center;font-size:12px;color:#f2d9a9}
 #video{position:fixed;left:-4px;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none}
-.hand-preview.live #video{position:static;display:block;width:100%;height:auto;aspect-ratio:4/3;opacity:.83;object-fit:cover;transform:scaleX(-1);border:1px solid var(--line);border-radius:8px;background:#0e1f18}
-#hand-feedback{display:block;padding-top:4px}
+.hand-preview{position:absolute;top:clamp(22px,3.5vw,43px);right:clamp(22px,3.5vw,43px);z-index:2;width:clamp(50px,9vw,112px);pointer-events:none}
+.hand-preview.live #video{position:static;display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;opacity:.85;transform:scaleX(-1);border:1px solid var(--line);border-radius:8px;background:#0e1f18}
+#hand-feedback{font-size:12px;color:#f2d9a9}
 .gallery-hand{font-size:13px;color:var(--gold);margin:.5em 0 0}
 .controls{display:grid;justify-items:center;gap:10px;text-align:center;z-index:1}
 .buttons,.gallery-nav,.gallery-edit{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
 .controls button,.gallery button{min-height:44px;border:1px solid var(--line);border-radius:50px;background:#0e1f18bd;color:var(--ink);padding:.55em 1.1em;font-size:14px;transition:background .2s,border-color .2s}
 .controls button{backdrop-filter:blur(12px)}
 .controls button:hover:not(:disabled),.gallery button:hover:not(:disabled){background:#25392a;border-color:#d9b98498}
+.controls .primary-action{background:#e5c78c;color:#151d14;border-color:#e5c78c}
+.controls .primary-action:hover:not(:disabled){background:#f4ddae;color:#151d14}
+.controls #decorate{border-color:#d9b984aa}
 button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe6b4}
 #status{margin:0;min-height:1.5em;max-width:37rem;color:var(--muted);font-size:13px;line-height:1.55}
 .gallery{width:min(92vw,501px);max-height:94svh;padding:clamp(16px,4vw,29px);border:1px solid #c6a56f83;border-radius:13px;background:#0b1b14;color:var(--ink);text-align:center;box-shadow:0 22px 100px #000b}
@@ -73,9 +76,13 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 .gallery-edit button:hover:not(:disabled){background:transparent;border-color:transparent;color:#ffe1a8}
 .gallery-edit .save-card{color:#f1d09a}
 .card-entry{background:transparent;border:0!important;padding:0 .4em!important;min-height:28px!important;color:#edd4a4!important}
-.decor-tray{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;max-width:490px}
-.decor-tray button{min-height:35px;padding:.35em .7em;font-size:13px}
-.decor-tray [data-ornament]{touch-action:none;cursor:grab}
+.decor-tray{display:flex;gap:6px;align-items:center;width:min(100%,890px);padding:8px;border:1px solid var(--line);border-radius:15px;background:#0b1b14d4;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#b49866 #0b1b14}
+.decor-tray button{flex:none;min-height:35px;padding:.35em .7em;font-size:13px}
+.decor-tray [data-ornament]{min-width:65px;display:grid;justify-items:center;gap:3px;border-radius:9px}
+.decor-tray [aria-pressed=true]{background:#304936;border-color:#e8c889}
+.decor-tray button span{font:22px/1.15 "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;pointer-events:none}
+@media(min-width:680px){.decor-tray{flex-wrap:wrap;justify-content:center}}
+.decor-tray [data-ornament]{touch-action:pan-x;cursor:grab}
 .viewport.placing{cursor:crosshair}
 .viewport.decorating{touch-action:none}
 .viewport.file-over{outline:1px dashed #d8bd89;outline-offset:-14px}
@@ -90,6 +97,9 @@ button[aria-pressed="true"]{border-color:#d9b984bb;background:#24392b;color:#ffe
 .tree-export-image{display:block;width:auto;max-width:100%;height:min(57svh,510px);margin:0 auto 14px;border:1px solid #b796625c;object-fit:contain}
 .creation-link{width:100%;font:14px system-ui,sans-serif;padding:11px;border:1px solid var(--line);border-radius:7px;background:#07150f;color:var(--ink);margin:12px 0}
 .creation-note{color:var(--muted);line-height:1.7;text-align:left}
+.creation-qr{display:block;width:min(100%,260px);height:auto;margin:12px auto;border-radius:6px;image-rendering:pixelated}
+.creation-actions{margin-top:12px}
+.creation-open{display:inline-block;padding:.6em 1em;color:var(--ink);border:1px solid var(--line);border-radius:50px}
 body[data-view-only] :is(#upload,#decorate,#decor-tray,#write-card,.gallery-edit){display:none!important}
 .gallery #make-tree-gif{color:#261c10;background:#dfc28b;border-color:#dfc28b}
 .gallery #make-tree-gif:hover:not(:disabled){color:#261c10;background:#f4d8a3;border-color:#f4d8a3}
@@ -99,50 +109,57 @@ body[data-view-only] :is(#upload,#decorate,#decor-tray,#write-card,.gallery-edit
 .edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
 .gallery-message{min-height:1.4em;margin:0;color:var(--muted);font-size:13px}
 @media(max-width:530px){.stage{padding:38px 17px 28px;grid-template-rows:auto minmax(355px,1fr) auto}.frame{inset:11px}.buttons{max-width:335px;gap:6px}.controls button{padding-inline:.75em;font-size:13px}.subtitle{letter-spacing:.03em}.gallery{max-height:95svh}}
-@media(max-width:530px){.hand-preview{width:84px;right:0;bottom:7px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <main class="stage">
   <div class="frame" aria-hidden="true"><i class="corner">✦</i><i class="corner">✦</i><i class="corner">✦</i><i class="corner">✦</i></div>
+  <div class="hand-preview" id="hand-preview"><video id="video" aria-hidden="true" muted playsinline></video></div>
   <header>
     <p class="season">Merry Christmas</p>
     <h1>冬夜来信</h1>
     <p class="subtitle">星光落在树上，祝福藏在这里。</p>
   </header>
-  <div class="viewport" id="viewport" tabindex="0" role="region" aria-label="圣诞树。拖动或按左右方向键旋转，按回车翻阅照片。">
-    <div class="hand-preview" id="hand-preview">
-      <video id="video" aria-hidden="true" muted playsinline></video>
-      <span id="hand-feedback" hidden></span>
-    </div>
-  </div>
+  <div class="viewport" id="viewport" tabindex="0" role="region" aria-label="圣诞树。拖动或按左右方向键旋转，按回车翻阅照片。"></div>
   <footer class="controls">
     <div class="buttons">
-      <button id="upload" type="button">上传照片</button>
+      <button class="primary-action" id="upload" type="button">上传照片</button>
+      <button id="decorate" type="button" aria-controls="decor-tray" aria-expanded="false">选挂件</button>
       <button id="browse" type="button">翻阅照片</button>
       <button id="scatter" type="button" aria-pressed="false">散成星光</button>
       <button id="camera" type="button" aria-pressed="false">开启手势</button>
-      <button id="decorate" type="button" aria-controls="decor-tray" aria-expanded="false">装饰圣诞树</button>
     </div>
     <div class="decor-tray" id="decor-tray" role="group" aria-label="选择挂件" hidden>
-      <button type="button" data-ornament="bell">金铃</button>
-      <button type="button" data-ornament="bauble">红球</button>
-      <button type="button" data-ornament="snow">雪花</button>
-      <button type="button" data-ornament="candy">拐杖糖</button>
-      <button type="button" data-ornament="gift">礼物</button>
-      <button type="button" data-ornament="bow">丝带结</button>
-      <button type="button" data-ornament="wreath">松枝花环</button>
-      <button type="button" data-ornament="star">金星</button>
-      <button type="button" data-ornament="mitten">红手套</button>
-      <button type="button" data-ornament="ginger">姜饼人</button>
-      <button type="button" id="undo-decor" disabled>撤销上一件</button>
+        <button type="button" data-ornament="baby"><span aria-hidden="true">👶</span>奶娃</button>
+        <button type="button" data-ornament="bell"><span aria-hidden="true">🔔</span>金铃</button>
+        <button type="button" data-ornament="bauble"><span aria-hidden="true">🔴</span>红球</button>
+        <button type="button" data-ornament="snow"><span aria-hidden="true">❄️</span>雪花</button>
+        <button type="button" data-ornament="candy"><span aria-hidden="true">🍬</span>拐杖糖</button>
+        <button type="button" data-ornament="gift"><span aria-hidden="true">🎁</span>礼物</button>
+        <button type="button" data-ornament="bow"><span aria-hidden="true">🎀</span>丝带结</button>
+        <button type="button" data-ornament="wreath"><span aria-hidden="true">🌿</span>松枝花环</button>
+        <button type="button" data-ornament="star"><span aria-hidden="true">⭐</span>金星</button>
+        <button type="button" data-ornament="mitten"><span aria-hidden="true">🧤</span>红手套</button>
+        <button type="button" data-ornament="ginger"><span aria-hidden="true">🍪</span>姜饼人</button>
+        <button type="button" data-ornament="milk"><span aria-hidden="true">🍼</span>奶瓶</button>
+        <button type="button" data-ornament="duck"><span aria-hidden="true">🐤</span>嘎嘎小鸭</button>
+        <button type="button" data-ornament="frog"><span aria-hidden="true">🐸</span>圣诞蛙</button>
+        <button type="button" data-ornament="cat"><span aria-hidden="true">😹</span>笑到流泪猫</button>
+        <button type="button" data-ornament="potato"><span aria-hidden="true">🥔</span>躺平土豆</button>
+        <button type="button" data-ornament="alien"><span aria-hidden="true">👽</span>外星访客</button>
+        <button type="button" data-ornament="fish"><span aria-hidden="true">🐟</span>翻身咸鱼</button>
+        <button type="button" data-ornament="boba"><span aria-hidden="true">🧋</span>续命奶茶</button>
+        <button type="button" data-ornament="money"><span aria-hidden="true">💸</span>财运起飞</button>
+        <button type="button" id="undo-decor" disabled>撤销上一件</button>
     </div>
-    <p id="status" role="status">拖动旋转 · 点击树上的照片</p>
+    <p id="status" role="status">把照片挂上树，再选几个挂件点缀。</p>
+    <span id="hand-feedback" hidden></span>
     <div class="buttons">
       <button class="card-entry" id="write-card" type="button">写一张贺卡</button>
       <button class="card-entry" id="save-tree" type="button">保存树图</button>
       <button class="card-entry" id="share-creation" type="button">分享作品</button>
+      <button class="card-entry" id="open-creation" type="button">打开作品文件</button>
     </div>
   </footer>
 </main>
@@ -151,6 +168,7 @@ body[data-view-only] :is(#upload,#decorate,#decor-tray,#write-card,.gallery-edit
 </dialog>
 <input type="file" id="append-input" accept="image/*" multiple hidden>
 <input type="file" id="replace-input" accept="image/*" hidden>
+<input type="file" id="creation-file" accept=".wintertree,text/plain" hidden>
 <dialog class="gallery" id="gallery" aria-labelledby="gallery-title">
   <div class="gallery-head">
     <span class="gallery-count" id="count"></span>
@@ -228,11 +246,14 @@ body[data-view-only] :is(#upload,#decorate,#decor-tray,#write-card,.gallery-edit
     <h2 id="creation-title">分享这棵圣诞树</h2>
     <button type="button" id="close-creation-dialog" class="close" aria-label="关闭作品分享" autofocus>×</button>
   </div>
-  <p class="creation-note">链接会带上现在的挂件、照片缩略图和祝福。朋友打开后可以转动树、翻阅照片。以后修改作品，可以重新生成一条链接。</p>
+  <p class="creation-note" id="creation-note">朋友打开后可以转动你的树、查看挂件和翻阅照片。生成后的作品会保留这一刻的装饰。</p>
   <input class="creation-link" id="creation-link" type="url" aria-label="作品链接" readonly hidden>
-  <div class="buttons">
-    <button type="button" id="create-creation-link">生成作品链接</button>
-    <button type="button" id="copy-creation-link" hidden>复制作品链接</button>
+  <canvas class="creation-qr" id="creation-qr" role="img" aria-label="圣诞树作品二维码" hidden></canvas>
+  <a id="view-creation-file" class="creation-open" target="_blank" rel="noopener" hidden>查看这棵圣诞树 ↗</a>
+  <div class="buttons creation-actions">
+    <button type="button" id="download-creation-qr" hidden>保存二维码</button>
+    <button type="button" id="download-creation-file" hidden>保存作品文件</button>
+    <button type="button" id="copy-creation-link" hidden>复制链接</button>
   </div>
   <p class="gallery-message" id="creation-message" role="status"></p>
 </dialog>
@@ -268,7 +289,13 @@ let lastTouchFlip=-Infinity;
 let bareSwipe, barePhotoId, bareOpener;
 const decorations = [];
 const ornamentLabels = {bell:'金铃',bauble:'红球',snow:'雪花',candy:'拐杖糖',gift:'礼物',
-  bow:'丝带结',wreath:'松枝花环',star:'金星',mitten:'红手套',ginger:'姜饼人'};
+  bow:'丝带结',wreath:'松枝花环',star:'金星',mitten:'红手套',ginger:'姜饼人',
+  baby:'奶娃',milk:'奶瓶',duck:'嘎嘎小鸭',frog:'圣诞蛙',cat:'笑到流泪猫',potato:'躺平土豆',
+  alien:'外星访客',fish:'翻身咸鱼',boba:'续命奶茶',money:'财运起飞'};
+const funnyIcons = {
+  milk:'🍼',duck:'🐤',frog:'🐸',cat:'😹',potato:'🥔',
+  alien:'👽',fish:'🐟',boba:'🧋',money:'💸'
+};
 let selectedOrnament, ornamentDrag, dragPreview, suppressOrnamentClick = false;
 
 function seeded(seed) {
@@ -638,6 +665,7 @@ decorButton.onclick = () => {
   decorButton.setAttribute('aria-expanded',String(!decorTray.hidden));
   viewport.classList.toggle('decorating',!decorTray.hidden);
   if (decorTray.hidden) selectOrnament();
+  else statusMessage('选挂件后点树或拖到树上。树上的照片也能拖动摆放。');
 };
 function selectOrnament(type) {
   selectedOrnament=type;
@@ -658,13 +686,24 @@ function placeOrnament(type,location,existing) {
   sceneView.updateDecorations();
   statusMessage((existing ? '已移动' : '已挂上') + ornamentLabels[type] + ' · ' + decorations.length + ' 件装饰');
 }
-function showDragPreview(type,event) {
+function cover(ctx, image, x, y, width, height) {
+  const crop = Math.min(image.width / width, image.height / height);
+  const sw = crop * width, sh = crop * height;
+  ctx.drawImage(image,(image.width-sw)/2,(image.height-sh)/2,sw,sh,x,y,width,height);
+}
+
+function showDragPreview(type,event,photo) {
   if (!dragPreview) {
     dragPreview=document.createElement('canvas');
     dragPreview.width=dragPreview.height=128;
     dragPreview.className='drag-ornament';
     dragPreview.setAttribute('aria-hidden','true');
-    drawOrnament(dragPreview.getContext('2d'),type,64,64,126);
+    const ctx=dragPreview.getContext('2d');
+    if(photo){
+      ctx.fillStyle='#e2c990';
+      ctx.fillRect(18,9,92,110);
+      cover(ctx,photo.canvas,23,14,82,87);
+    }else drawOrnament(ctx,type,64,64,126);
     document.body.append(dragPreview);
   }
   dragPreview.style.left=event.clientX+'px';
@@ -721,7 +760,28 @@ function drawOrnament(ctx,type,x,y,size) {
   ctx.translate(x,y);
   ctx.scale(size/100,size/100);
   ctx.lineJoin = ctx.lineCap = 'round';
-  if (type === 'bell') {
+  if (type === 'baby') {
+    ctx.fillStyle='#b94d59';
+    ctx.beginPath();ctx.arc(0,0,37,Math.PI,0);ctx.lineTo(36,23);ctx.quadraticCurveTo(0,50,-36,23);ctx.fill();
+    ctx.fillStyle='#f0c296';
+    ctx.beginPath();ctx.ellipse(0,6,29,25,0,0,tau);ctx.fill();
+    ctx.fillStyle='#fcedce';
+    ctx.beginPath();ctx.arc(27,-30,9,0,tau);ctx.fill();
+    ctx.beginPath();ctx.roundRect(-34,-20,68,10,5);ctx.fill();
+    ctx.fillStyle='#533e35';
+    for(const eye of [-10,10]){ctx.beginPath();ctx.arc(eye,4,2.8,0,tau);ctx.fill();}
+    ctx.fillStyle='#e68e83';
+    for(const cheek of [-19,19]){ctx.beginPath();ctx.ellipse(cheek,12,5,3,0,0,tau);ctx.fill();}
+    ctx.fillStyle='#8bc0af';
+    ctx.beginPath();ctx.ellipse(0,17,11,8,0,0,tau);ctx.fill();
+    ctx.strokeStyle='#f1d6a5';ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(0,21,5,0,tau);ctx.stroke();
+  } else if (Object.hasOwn(funnyIcons,type)) {
+    ctx.font='72px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText(funnyIcons[type],0,4);
+  } else if (type === 'bell') {
     const gradient = ctx.createLinearGradient(-39,-32,40,25);
     gradient.addColorStop(0,'#825125');
     gradient.addColorStop(.43,'#f5d38a');
@@ -900,7 +960,7 @@ replaceInput.addEventListener('change', async () => {
     const replacement = await readPhoto(file);
     const index = photos.findIndex(photo => photo.id === id);
     if (index < 0) return;
-    photos[index] = {...replacement, id, wish:photos[index].wish};
+    photos[index] = {...replacement, id, wish:photos[index].wish, placement:photos[index].placement};
     sceneView?.updatePhotos();
     if (gallery.open) renderGallery();
     uploadMessage('照片已替换。');
@@ -1610,11 +1670,6 @@ function makeScene(T) {
   tree.add(star);
 
   const photoGeometry = new T.PlaneGeometry(.55,.65);
-  function cover(ctx, image, x, y, width, height) {
-    const crop = Math.min(image.width / width, image.height / height);
-    const sw = crop * width, sh = crop * height;
-    ctx.drawImage(image,(image.width-sw)/2,(image.height-sh)/2,sw,sh,x,y,width,height);
-  }
   function printTexture(photo) {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
@@ -1647,8 +1702,8 @@ function makeScene(T) {
     }
     const photoScale = Math.min(1,Math.max(.4,Math.sqrt(10/Math.max(1,photos.length))));
     photos.forEach((photo, index) => {
-      const fraction = photo.demo && photos.length===3 ? .18+index*.31 : .10+((index*.381966+.46)%1)*.73;
-      const a = .75 + index * Math.PI * (3 - Math.sqrt(5));
+      const fraction = photo.placement?.fraction ?? (photo.demo && photos.length===3 ? .18+index*.31 : .10+((index*.381966+.46)%1)*.73);
+      const a = photo.placement?.angle ?? .75 + index * Math.PI * (3 - Math.sqrt(5));
       const radius = radiusAt(fraction) + .13;
       const mat = new T.MeshBasicMaterial({map:printTexture(photo), transparent:true, alphaTest:.12, side:T.DoubleSide});
       const mesh = new T.Mesh(photoGeometry, mat);
@@ -1832,8 +1887,11 @@ function makeScene(T) {
   }
   viewport.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
+    const editable=!selectedOrnament&&!document.body.hasAttribute('data-view-only');
+    const photoId=editable&&!decorTray.hidden?hitPhoto(event):undefined;
     drag = {id:event.pointerId,startX:event.clientX,startY:event.clientY,previous:event.clientX,moved:false,
-      existing:selectedOrnament ? undefined : hitOrnament(event)};
+      photo:photoId&&photos.find(photo=>photo.id===photoId),
+      existing:editable&&!photoId?hitOrnament(event):undefined};
     viewport.setPointerCapture(event.pointerId);
   });
   viewport.addEventListener('pointermove', event => {
@@ -1848,14 +1906,21 @@ function makeScene(T) {
       viewport.style.cursor = '';
       viewport.classList.add('dragging');
     }
-    if (drag.moved && (drag.existing || selectedOrnament)) {
-      showDragPreview(drag.existing?.type || selectedOrnament,event);
+    if (drag.moved && (drag.photo || drag.existing || selectedOrnament)) {
+      showDragPreview(drag.existing?.type || selectedOrnament,event,drag.photo);
     } else if (drag.moved) rotate((x-drag.previous)*.009);
     drag.previous = x;
   });
   viewport.addEventListener('pointerup', event => {
     if (drag?.id !== event.pointerId) return;
-    if (drag.moved && drag.existing) {
+    if (drag.moved && drag.photo) {
+      const placement=treeLocation(event);
+      if(placement){
+        drag.photo.placement=placement;
+        updatePhotos();
+        statusMessage('已移动照片。');
+      }else statusMessage('请把照片放到树身上。');
+    } else if (drag.moved && drag.existing) {
       placeOrnament(drag.existing.type,treeLocation(event),drag.existing);
     } else if (selectedOrnament) {
       placeOrnament(selectedOrnament,treeLocation(event));
@@ -2178,8 +2243,8 @@ cameraButton.onclick = async () => {
   cameraButton.disabled = false;
   cameraButton.textContent = '关闭手势';
   cameraButton.setAttribute('aria-pressed','true');
-  handPreview.classList.add('live');
   sceneView?.setTracking(true);
+  handPreview.classList.add('live');
   handFeedback.hidden = false;
   handMessage('准备识别…');
   statusMessage('正在准备手势识别，首次使用需要下载模型。');
@@ -2200,11 +2265,19 @@ addEventListener('pagehide', () => stopCamera());
 const creationDialog=byId('creation-dialog');
 const creationInput=byId('creation-link');
 const creationMessage=byId('creation-message');
-const creationButton=byId('create-creation-link');
 const copyCreationButton=byId('copy-creation-link');
+const qrCanvas=byId('creation-qr');
+const qrDownload=byId('download-creation-qr');
+const creationFile=byId('creation-file');
+const creationDownload=byId('download-creation-file');
+const viewCreationFile=byId('view-creation-file');
+const creationNote=byId('creation-note');
+const creationTitle=byId('creation-title');
 const creationBase='https://campus-contest-guide.github.io/winter-starlight-card/';
 const preferredLinkLength=32000;
 const maximumLinkLength=1500000;
+const qrLinkLength=1700;
+let qrLibrary,creationJob=0;
 let creationAngle;
 
 function base64Url(value) {
@@ -2240,21 +2313,27 @@ function thumbnailToken(photo,edge,quality,scratch) {
   return format+base64Url(encoded.slice(encoded.indexOf(',')+1));
 }
 
-function buildCreationUrl() {
+function buildCreationUrl(compact=false) {
   const uploaded=photos.filter(photo=>!photo.demo);
   const details={
     a:Math.round((sceneView?.currentAngle()||0)*1000)/1000,
     i:selected,
     d:decorations.map(({type,angle,fraction})=>[type,Math.round(angle*10000)/10000,Math.round(fraction*10000)/10000]),
-    p:photos.map(photo=>[photo.demo?photo.demoIndex:null,photo.wish===defaultWish?'':photo.wish])
+    p:photos.map(photo=>{
+      const item=[photo.demo?photo.demoIndex:null,photo.wish===defaultWish?'':photo.wish];
+      if(photo.placement) item.push(Math.round(photo.placement.angle*10000)/10000,
+        Math.round(photo.placement.fraction*10000)/10000);
+      return item;
+    })
   };
   const prefix=creationBase+'#tree=1.'+textToken(JSON.stringify(details));
   const scratch=document.createElement('canvas');
   let url=prefix;
-  for (const [edge,quality] of [[256,.79],[190,.71],[140,.64],[101,.56],[72,.50]]) {
+  const sizes=compact?[[100,.59],[76,.48],[58,.42]]:[[256,.79],[190,.71],[140,.64],[101,.56],[72,.50]];
+  for (const [edge,quality] of sizes) {
     const images=uploaded.map(photo=>thumbnailToken(photo,edge,quality,scratch));
     url=prefix+(images.length?'.'+images.join('.'):'');
-    if(url.length<=preferredLinkLength)break;
+    if(url.length<=(compact?qrLinkLength:preferredLinkLength))break;
   }
   if(url.length>maximumLinkLength)throw Error('照片太多，已经超出浏览器可打开的链接长度。');
   return url;
@@ -2262,11 +2341,13 @@ function buildCreationUrl() {
 
 function checkCreation(details,images) {
   const {a,i,d,p}=details||{};
+  const validPlacement=(angle,fraction)=>Number.isFinite(angle)&&Math.abs(angle)<=7&&
+    Number.isFinite(fraction)&&fraction>=0&&fraction<=1;
   if (!Number.isFinite(a)||Math.abs(a)>7||!Number.isInteger(i)||i<0||
       !Array.isArray(d)||!Array.isArray(p)||i>=Math.max(1,p.length) ||
-      d.some(item=>!Array.isArray(item)||!Object.hasOwn(ornamentLabels,item[0])||
-        !Number.isFinite(item[1])||Math.abs(item[1])>7||!Number.isFinite(item[2])||item[2]<0||item[2]>1)||
-      p.some(item=>!Array.isArray(item)||!(item[0]===null||(Number.isInteger(item[0])&&item[0]>=0&&item[0]<=2))||
+      d.some(item=>!Array.isArray(item)||!Object.hasOwn(ornamentLabels,item[0])||!validPlacement(item[1],item[2]))||
+      p.some(item=>!Array.isArray(item)||!(item.length===2||(item.length===4&&validPlacement(item[2],item[3])))||
+        !(item[0]===null||(Number.isInteger(item[0])&&item[0]>=0&&item[0]<=2))||
         typeof item[1]!=='string'||item[1].length>160)||
       p.filter(item=>item[0]===null).length!==images.length||
       images.some(image=>image.length>120000||!(/^[jw][A-Za-z0-9_-]+$/.test(image))))throw Error('无效的作品链接。');
@@ -2293,10 +2374,11 @@ async function restoreCreation(fragment) {
   checkCreation(details,images);
   let imageIndex=0;
   const restored=[];
-  for(const [demo,wish] of details.p) {
+  for(const [demo,wish,angle,fraction] of details.p) {
     const photo=demo===null?await expandThumbnail(images[imageIndex++])
       : {...photoRecord(winterArt(demo),winterLabels[demo],true),demoIndex:demo};
     photo.wish=wish||defaultWish;
+    if(angle!==undefined)photo.placement={angle,fraction};
     restored.push(photo);
   }
   photos=restored;
@@ -2311,27 +2393,111 @@ async function restoreCreation(fragment) {
   statusMessage('正在查看分享的作品 · 可以转动树和翻阅照片');
 }
 
-byId('share-creation').onclick=()=>{
+function resetCreationDialog(title,note) {
+  creationTitle.textContent=title;
+  creationNote.textContent=note;
   creationInput.value='';
   creationInput.hidden=copyCreationButton.hidden=true;
+  qrCanvas.hidden=qrDownload.hidden=creationDownload.hidden=viewCreationFile.hidden=true;
+  viewCreationFile.removeAttribute('href');
   creationMessage.textContent='';
-  creationDialog.showModal();
-};
-byId('close-creation-dialog').onclick=()=>creationDialog.close();
-creationButton.onclick=()=>{
-  if(importing){creationMessage.textContent='请等这批照片读完。';return;}
+  ++creationJob;
+  if(!creationDialog.open) creationDialog.showModal();
+}
+
+async function showCreationQr(url) {
+  const pinned='qrcode-generator@2.0.4/dist/qrcode.mjs';
+  qrLibrary ||= withDeadline(import('https://cdn.jsdelivr.net/npm/'+pinned),4000)
+    .catch(()=>withDeadline(import('https://unpkg.com/'+pinned),4500))
+    .catch(error=>{qrLibrary=undefined;throw error;});
+  const {qrcode}=await qrLibrary;
+  const qr=qrcode(0,'M');
+  qr.addData(url,'Byte');
+  qr.make();
+  return qr;
+}
+
+function drawCreationQr(qr) {
+  const cells=qr.getModuleCount();
+  const scale=7,margin=4;
+  qrCanvas.width=qrCanvas.height=(cells+margin*2)*scale;
+  const ctx=qrCanvas.getContext('2d',{alpha:false});
+  ctx.fillStyle='#fff';
+  ctx.fillRect(0,0,qrCanvas.width,qrCanvas.height);
+  ctx.fillStyle='#000';
+  for(let row=0;row<cells;row++) for(let col=0;col<cells;col++){
+    if(qr.isDark(row,col))ctx.fillRect((col+margin)*scale,(row+margin)*scale,scale,scale);
+  }
+}
+
+byId('share-creation').onclick=async()=>{
+  resetCreationDialog('分享这棵圣诞树','朋友可以旋转圣诞树、看挂件和翻照片。');
+  if(importing){creationMessage.textContent='请等这批照片读完再分享。';return;}
+  const job=creationJob;
   try{
-    creationInput.value=location.hash.startsWith('#tree=')?creationBase+location.hash:buildCreationUrl();
-    creationInput.hidden=copyCreationButton.hidden=false;
-    creationMessage.textContent=creationInput.value.length>preferredLinkLength
-      ? '这棵树的链接较长，发送时请复制完整链接。':'作品链接已生成，可以发给朋友。';
+    const shared=location.hash.startsWith('#tree=') && document.body.hasAttribute('data-view-only');
+    const url=shared?creationBase+location.hash:buildCreationUrl();
+    creationInput.value=url;
+    copyCreationButton.hidden=creationDownload.hidden=false;
+    const qrUrl=url.length<=qrLinkLength?url:buildCreationUrl(true);
+    if(qrUrl.length>qrLinkLength){
+      creationMessage.textContent='这份作品超出二维码容量。可以保存作品文件发给朋友，请对方在本站点「打开作品文件」。';
+      return;
+    }
+    creationMessage.textContent='正在生成二维码…';
+    try{
+      const qr=await showCreationQr(qrUrl);
+      if(job!==creationJob||!creationDialog.open)return;
+      drawCreationQr(qr);
+      qrCanvas.hidden=qrDownload.hidden=false;
+      creationMessage.textContent=url===qrUrl?'朋友用手机扫码即可查看。':'扫码版使用较小的照片缩略图。';
+    }catch{
+      if(job===creationJob&&creationDialog.open)creationMessage.textContent='二维码暂时无法生成，可以保存作品文件或复制链接。';
+    }
   }catch(error){creationMessage.textContent=error.message||'暂时无法生成作品链接。';}
 };
+byId('close-creation-dialog').onclick=()=>creationDialog.close();
+function downloadCreation(href,name) {
+  const link=document.createElement('a');
+  link.href=href;
+  link.download=name;
+  creationDialog.append(link);
+  link.click();
+  link.remove();
+}
+qrDownload.onclick=()=>downloadCreation(qrCanvas.toDataURL('image/png'),'冬夜来信-作品二维码.png');
+creationDownload.onclick=()=>{
+  const blob=new Blob([creationInput.value.slice((creationBase+'#tree=').length)],{type:'text/plain'});
+  const href=URL.createObjectURL(blob);
+  downloadCreation(href,'冬夜来信.wintertree');
+  setTimeout(()=>URL.revokeObjectURL(href),60000);
+};
+byId('open-creation').onclick=()=>creationFile.click();
+creationFile.addEventListener('change',async()=>{
+  const file=creationFile.files[0];
+  creationFile.value='';
+  if(!file)return;
+  resetCreationDialog('打开作品文件','作品将在新标签页打开。');
+  const job=creationJob;
+  try{
+    if(file.size>maximumLinkLength)throw Error();
+    const fragment=(await file.text()).trim();
+    if(job!==creationJob||!creationDialog.open)return;
+    const [version,meta,...images]=fragment.split('.');
+    if(version!=='1')throw Error();
+    checkCreation(JSON.parse(tokenText(meta)),images);
+    viewCreationFile.href=creationBase+'#tree='+fragment;
+    viewCreationFile.hidden=false;
+  }catch{
+    if(job===creationJob&&creationDialog.open)creationMessage.textContent='无法读取作品文件，请选择朋友发来的 .wintertree 文件。';
+  }
+});
 copyCreationButton.onclick=async()=>{
   try{
     await navigator.clipboard.writeText(creationInput.value);
     creationMessage.textContent='已复制作品链接。';
   }catch{
+    creationInput.hidden=false;
     creationInput.focus();
     creationInput.select();
     creationMessage.textContent='请复制上方已选中的作品链接。';
