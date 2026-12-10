@@ -29,7 +29,7 @@ h1{margin:.25em 0 .15em;font:400 clamp(42px,6.5vw,76px)/1.12 var(--serif);letter
 .viewport.dragging{cursor:grabbing}
 .viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #video{position:fixed;left:-4px;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none}
-.hand-preview{position:absolute;top:clamp(22px,3.5vw,43px);right:clamp(22px,3.5vw,43px);z-index:2;width:clamp(50px,9vw,112px);pointer-events:none}
+.hand-preview{position:fixed;top:clamp(22px,3.5vw,43px);right:clamp(22px,3.5vw,43px);z-index:2;width:clamp(50px,9vw,112px);pointer-events:none}
 .hand-preview.live #video{position:static;display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;opacity:.85;transform:scaleX(-1);border:1px solid var(--line);border-radius:8px;background:#0e1f18}
 #hand-feedback{font-size:12px;color:#f2d9a9}
 .gallery-hand{font-size:13px;color:var(--gold);margin:.5em 0 0}
@@ -1777,7 +1777,7 @@ function makeScene(T) {
     if (!reduced.matches) elapsed += dt;
     const desired = scattered ? 1 : 0;
     blend = reduced.matches ? desired : T.MathUtils.damp(blend, desired, 6.5, dt);
-    if (!drag && !ornamentDrag?.moved && !selectedOrnament && !gallery.open && !cardEditor.open && !treeExport.open && !reduced.matches) {
+    if (!drag && decorTray.hidden && !gallery.open && !cardEditor.open && !treeExport.open && !reduced.matches) {
       targetAngle += dt * (scattered ? .075 : .13);
     }
     orbitAngle = reduced.matches ? targetAngle : T.MathUtils.damp(orbitAngle,targetAngle,10,dt);
